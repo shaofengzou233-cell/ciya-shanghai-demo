@@ -234,6 +234,28 @@ select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='ht
 .heroText p{max-width:78%}.heroText .row{flex-wrap:wrap}.hero .scene{opacity:.62}
 }
 @media print{.reportBtns,.homeResults,header,.report>.heading,.breakdown,#toast{display:none!important}.daily{break-inside:avoid}.daily,.daily *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* Classroom controls stay with the task on screen. */
+.classhead{padding-bottom:12px;border-bottom:1px solid var(--line)}
+.stagePath{display:flex;gap:9px;align-items:center}.stagePath b{color:var(--green)}
+.bookline{margin:4px 0;color:var(--muted)}
+.prompt{gap:8px;margin:0 0 10px;color:#45685a;font-size:15px}.prompt small{white-space:nowrap}
+.classBottom .row{flex-wrap:wrap}.classBottom .row:last-child{justify-content:flex-end}
+.lesson .bottom{bottom:calc(12px + env(safe-area-inset-bottom))}
+.reportBtns{margin:16px 0 24px}
+@media(max-width:700px){
+ .lesson.wrap{padding-bottom:24px}
+ .lesson .classhead{justify-content:space-between;gap:5px}
+ .lesson .classhead .stagePath{font-size:12px;gap:4px}
+ .lesson .classhead .selectKid{padding-inline:7px}
+ .lesson .classhead .selectKid svg:first-child{width:24px}
+ .lesson .classhead .selectKid svg:last-child{width:12px}
+ .lesson .classhead .outline{padding-inline:7px;font-size:13px}
+ .lesson .learnHead h2{font-size:18px}
+ .lesson .learnHead .row{flex-wrap:wrap;justify-content:flex-end}
+ .lesson .finish .row{justify-content:center}
+ .reportBtns .row{gap:7px}.reportBtns .row button{padding-inline:10px}
+}
 </style></head>
 <body><div id="app"></div>
 <dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -435,7 +457,7 @@ function phoneRender(){
    html+='<div class="heading"><button class="bare small" data-do="mPause">'+ic('prev')+'稍后再练</button><b>'+(drill.pos+1)+' / '+drill.ids.length+'</b></div><div class="track"><div style="width:'+100*(drill.pos+1)/drill.ids.length+'%"></div></div><div class="question panel phoneCard"><span class="muted">想一想，这个词是什么意思？</span><h1>'+esc(w)+'</h1>'+btn('mSay:'+i,ic('sound',22)+(p?' /'+esc(p)+'/':' 听发音'),'soft')+'<div class="answer">'+(seen?'<strong>'+esc(m)+'</strong>':'<span class="muted">先说出答案，再翻开看看</span>')+'</div></div><div class="phoneActions">'+(seen?btn('mScore:0',ic('undo')+'再练练','chosen g1')+btn('mScore:1',ic('check')+'记得','primary'):btn('mReveal',ic('eye')+'查看答案','primary'))+'</div>'
  }else{
  if(tab==='today'){
- html+='<div class="phoneHero">'+scene()+'<div><span class="eyebrow">课后小练习</span><h1>'+(words.length&&n===words.length?'今天练完啦！':'今日复习')+'</h1><strong>'+n+' <span>/ '+words.length+' 词</span></strong></div></div><div class="heading"><h2>老师的复习单</h2><span class="muted">约 '+Math.max(1,Math.ceil((words.length-n)*.3))+' 分钟</span></div><div class="panel task"><b>'+esc(mobile.title)+'</b><p>'+(n===words.length?(weak.length?'还有 '+weak.length+' 个词想再练练。':'今天的复习已完成，看看自己的记录吧。'):'看英文，回忆中文意思。可以随时停下。')+'</p><div class="track"><div style="width:'+100*n/words.length+'%"></div></div>'+btn(n<words.length?'mStart':weak.length?'mWeak':'mTab:record',(n<words.length?n?'继续复习':'开始复习':weak.length?'再练重点词':'查看复习记录')+ic('arrow'),'primary full')+'</div>'+btn('mTab:weak',ic('star')+'我的重点词 <b>'+weak.length+' 词</b>'+ic('next'),'panel full weakLink')
+ html+='<div class="phoneHero">'+scene()+'<div><h1>'+(words.length&&n===words.length?'今天练完啦！':'今日复习')+'</h1><strong>'+n+' <span>/ '+words.length+' 词</span></strong></div></div><div class="heading"><h2>这次练习</h2><span class="muted">约 '+Math.max(1,Math.ceil((words.length-n)*.3))+' 分钟</span></div><div class="panel task"><b>'+esc(mobile.title)+'</b><p>'+(n===words.length?(weak.length?'还有 '+weak.length+' 个词想再练练。':'今天的复习已完成，看看自己的记录吧。'):'看英文，回忆中文意思。可以随时停下。')+'</p><div class="track"><div style="width:'+100*n/words.length+'%"></div></div>'+btn(n<words.length?'mStart':weak.length?'mWeak':'mTab:record',(n<words.length?n?'继续复习':'开始复习':weak.length?'再练重点词':'查看复习记录')+ic('arrow'),'primary full')+'</div>'
  }else if(tab==='weak'){
  html+='<h1>我的重点词</h1><p>选过“再练练”的词会留在这里。</p>'+(weak.length?'<div class="panel mobileList">'+mobileList(weak)+'</div>'+btn('mWeak','再练这 '+weak.length+' 词'+ic('arrow'),'primary full'):'<div class="panel empty">暂时没有要再练的词</div>'+btn('mTab:today','回到今日复习','soft full'))
  }else{
@@ -443,7 +465,7 @@ function phoneRender(){
  (n&&!previewMode&&mobile.id!=='sh9a01demo'&&(!onlineFamily||mobile.pending)?'<div class="task panel"><b>把结果发给老师</b><p>复制下面的链接发给老师，老师在上课的浏览器打开即可。</p><input readonly id="receipt" value="'+esc(returnLink())+'" aria-label="结果链接">'+btn('mCopy','复制结果链接','primary full')+'</div>':'')+
  '<div class="panel mobileList">'+mobileList(ids)+'</div>'+btn('mAll','全部再练一轮','soft full')
  }
- html+='<div class="mobileNav">'+['today','weak','record'].map((a,i)=>btn('mTab:'+a,ic(['home','star','chart'][i],21)+['今日','重点词','记录'][i],tab===a?'selected':'')).join('')+'</div>'
+ if(n)html+='<div class="mobileNav">'+['today','weak','record'].map((a,i)=>btn('mTab:'+a,ic(['home','star','chart'][i],21)+['今日','重点词','记录'][i],tab===a?'selected':'')).join('')+'</div>'
  }
  $('app').innerHTML='<div class="phoneWrap"><div class="mobile">'+html+'</div></div>'
 }

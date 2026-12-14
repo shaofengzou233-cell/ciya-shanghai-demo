@@ -234,6 +234,28 @@ select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='ht
 .heroText p{max-width:78%}.heroText .row{flex-wrap:wrap}.hero .scene{opacity:.62}
 }
 @media print{.reportBtns,.homeResults,header,.report>.heading,.breakdown,#toast{display:none!important}.daily{break-inside:avoid}.daily,.daily *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* Classroom controls stay with the task on screen. */
+.classhead{padding-bottom:12px;border-bottom:1px solid var(--line)}
+.stagePath{display:flex;gap:9px;align-items:center}.stagePath b{color:var(--green)}
+.bookline{margin:4px 0;color:var(--muted)}
+.prompt{gap:8px;margin:0 0 10px;color:#45685a;font-size:15px}.prompt small{white-space:nowrap}
+.classBottom .row{flex-wrap:wrap}.classBottom .row:last-child{justify-content:flex-end}
+.lesson .bottom{bottom:calc(12px + env(safe-area-inset-bottom))}
+.reportBtns{margin:16px 0 24px}
+@media(max-width:700px){
+ .lesson.wrap{padding-bottom:24px}
+ .lesson .classhead{justify-content:space-between;gap:5px}
+ .lesson .classhead .stagePath{font-size:12px;gap:4px}
+ .lesson .classhead .selectKid{padding-inline:7px}
+ .lesson .classhead .selectKid svg:first-child{width:24px}
+ .lesson .classhead .selectKid svg:last-child{width:12px}
+ .lesson .classhead .outline{padding-inline:7px;font-size:13px}
+ .lesson .learnHead h2{font-size:18px}
+ .lesson .learnHead .row{flex-wrap:wrap;justify-content:flex-end}
+ .lesson .finish .row{justify-content:center}
+ .reportBtns .row{gap:7px}.reportBtns .row button{padding-inline:10px}
+}
 </style></head>
 <body><div id="app"></div>
 <dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -422,30 +444,33 @@ const detail=(label,sub)=>'<div class="detail"><b>'+label+'</b><small>'+sub+'</s
 const big=(n,label,colour='')=>'<div class="metric '+colour+'"><strong>'+n+'</strong><small>'+label+'</small></div>'
 function pill(a,txt,on){return btn(a,txt,on?'on':'','aria-pressed="'+!!on+'"')}
 function header(){
- return '<header><div class="wrap top">'+btn('home',logo+'云帆扬','brand')+'<nav>'+keys.map((p,i)=>btn(p,ic(['users','book','review','chart'][i])+names[i],page===p?'active':'')).join('')+'</nav><div class="right">'+btn('phone','<svg width="18" height="19" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="1" width="14" height="22" rx="3"/><path d="M8 19h4"/></svg>学生预览','outline small')+btn('account',avatar(4,36)+'<span>陈老师</span>'+ic('down',15),'bare teacher')+'</div></div></header>'
+ if(page==='lesson')return ''
+ return '<header><div class="wrap top">'+btn('home',logo+'云帆扬','brand')+
+ '<div class="right">'+(page!=='home'?btn('home','我的学员','bare small'):'')+btn('mainMenu','更多','outline small')+'</div></div></header>'
 }
 function selector(){return btn('switch',avatar(k.face,34)+esc(k.name)+ic('down',16),'selectKid')}
 function home(){
  let d=new Date(),book=books[k.b],task=l?'继续上课':'开始上课'
- return '<div class="hero panel">'+scene()+'<div class="heroText"><div class="eyebrow"><span class="dot"></span>'+(l?'上次课堂':'当前学员')+'<i></i>'+esc(k.grade)+'</div><h1>'+esc(k.name)+'<span>的课堂</span></h1><p>'+esc(book.name)+ '<em>/</em><span class="heroUnit">'+esc(book.unit)+'</span><br>'+resumeText(k)+'</p><div class="row">'+btn('begin',ic('play',18)+task,'primary')+btn('books',ic('book',18)+'上海词库','outline')+'</div></div></div>'+
+ return '<div class="hero panel">'+scene()+'<div class="heroText"><div class="eyebrow"><span class="dot"></span>'+(l?'上次课堂':'当前学员')+'<i></i>'+esc(k.grade)+'</div><h1>'+esc(k.name)+'<span>的课堂</span></h1><p>'+esc(book.name)+ '<em>/</em><span class="heroUnit">'+esc(book.unit)+'</span><br>'+resumeText(k)+'</p><div class="row">'+btn('begin',ic('play',18)+task,'primary')+(pendingReport()?btn('closeClass','下课并生成日报','outline small'):'')+'</div></div></div>'+
  '<div class="heading homeHead"><div><h2>我的学员 <span class="counter">'+db.kids.length+'</span></h2></div><div class="row"><label class="search">'+ic('search')+'<input id="q" placeholder="搜索学员" aria-label="搜索学员"></label>'+btn('new',ic('plus')+'添加学员','primary')+'</div></div><div class="panel gridList"><div class="student labels"><span>学员 / 年级</span><span>当前词书</span><span>今日待复习</span><span>最近学习</span><span>课堂</span></div><div id="kids">'+studentRows('')+'</div></div><div class="foot"><span>云帆扬示范校区 · '+(d.getMonth()+1)+' 月 '+d.getDate()+' 日</span><span>上海版试用 · '+(localOK?'学员档案仅存本机':'本次会话有效')+'</span></div>'
 }
 function studentRows(query){
- return db.kids.map((p,i)=>!p.name.includes(query)?'':'<div class="student">'+btn('kid:'+i,avatar(p.face)+detail(esc(p.name),esc(p.grade)),'bare person')+'<div class="bookname">'+detail(esc(books[p.b].name),esc(books[p.b].unit))+'</div>'+btn('due:'+i,'<b>'+due(p).length+'</b> 词 '+ic('next',14),'bare count')+'<span class="last">'+(p.reports.length?when(p.reports[0].day):'尚未学习')+'</span>'+btn('open:'+i,(p.lesson?'继续上课':'开始上课')+ic('next',15),p.lesson?'soft':'outline')+'</div>').join('')||'<div class="empty">没有匹配的学员</div>'
+ return db.kids.map((p,i)=>!p.name.includes(query)?'':'<div class="student">'+btn('homeChoose:'+i,avatar(p.face)+detail(esc(p.name),esc(p.grade)),'bare person')+'<div class="bookname">'+detail(esc(books[p.b].name),esc(books[p.b].unit))+'</div>'+'<span class="count">'+recommend(p).length+' 词</span>'+'<span class="last">'+(p.reports.length?when(p.reports[0].day):'尚未学习')+'</span>'+(p===k?'<span class="tag">当前学员</span>':btn('homeChoose:'+i,'选择','outline small'))+'</div>').join('')||'<div class="empty">没有匹配的学员</div>'
 }
-function stepHead(s){
- const steps=['筛选单词','小组带背','随机测验']
- return '<div class="heading classhead">'+selector()+'<div class="steps">'+steps.map((t,i)=>'<span class="'+(i===s?'now':i<s?'done':'')+'"><i>'+(i<s?ic('check',14):i+1)+'</i>'+t+'</span>').join('<em>›</em>')+'</div>'+btn('pause','保存退出','outline small')+'</div>'
+function stepHead(s,override){
+ const labels=['问词','带背','测验']
+ return '<div class="heading classhead">'+selector()+'<span class="muted stagePath">'+(override||labels.map((label,i)=>i===s?'<b>'+label+'</b>':label).join('<span aria-hidden="true"> / </span>'))+'</span>'+btn('pause','保存退出','outline small')+'</div>'
 }
 function groupWords(){return l.ids.slice(l.group*l.width,(l.group+1)*l.width)}
 function seq(){let a=[];groupWords().forEach((j,i)=>{a.push(i);if(i)a.push(...Array.from({length:i},(_,x)=>x))});return a}
 function learnView(){
  let words=groupWords(),n=Math.ceil(l.ids.length/l.width),s=seq(),end=l.step===s.length-1
- return stepHead(1)+'<div class="heading learnHead"><div class="row">'+btn('backPick',ic('prev')+'重新筛词','bare small')+'<span class="divider"></span><b>'+esc(books[k.b].name)+'</b><span class="subunit">'+esc(books[k.b].unit)+'</span></div><div class="row">'+btn('books',ic('plus',16)+'加词','bare small')+btn('settings',ic('tune',17)+'设置','outline small')+'</div></div>'+
- '<div class="panel learnPanel"><div class="toolbar"><div class="segments">'+['音义速记','专注强化','听力强化'].map((t,i)=>pill('mode:'+i,t,l.mode===i)).join('')+'</div>'+btn('revealAll',ic(l.all?'hide':'eye',18)+(l.all?'全部遮住':'全部揭晓'),'bare small')+'</div>'+
+ const currentMode=l.mode===1?'专注强化':l.mode===2?'听力强化':''
+ return stepHead(1)+'<div class="heading learnHead"><div><h2>一起读 · 第 '+(l.group+1)+' / '+n+' 组</h2><p class="bookline">'+(currentMode?currentMode+' · ':'')+'点单词听发音，可以反复点读。</p></div><div class="row">'+btn('revealAll',ic(l.all?'hide':'eye',18)+(l.all?'遮住词义':'显示词义'),'bare small')+btn('lessonTools','更多','outline small')+'</div></div>'+
+ '<div class="panel learnPanel">'+
  words.map((j,i)=>{let [w,m,ipa]=term(j),active=i===l.focus,shown=l.all||l.show.includes(j),hidden=!shown&&(l.mode===2||l.mode===1&&!active)
  return '<div class="wordrow '+(active?'current':'')+'">'+btn('word:'+i,'<span class="index">'+(i+1)+'</span><span class="sound">'+ic('sound',21)+'</span><span class="word">'+(hidden?(l.mode===2?'听发音':'••••••'):esc(w))+'</span>'+(hidden||!ipa?'':'<span class="ipa">/'+esc(ipa)+'/</span>'),'bare wordBtn')+btn('show:'+j,shown?esc(m):ic('eye',18)+(l.mode===2?'揭晓':'看词义'),'meaning '+(shown?'shown':''))+'</div>'}).join('')+
- '</div><div class="lessonNav">'+btn('previous',ic('prev')+'上一组','outline',l.group?'':'disabled')+'<div class="prog"><b>第 '+(l.group+1)+' / '+n+' 组</b><small>'+(l.guide?'引导 '+(l.step+1)+' / '+s.length:'本课 '+l.ids.length+' 词')+'</small></div><div class="row">'+(l.guide&&!end?btn('guideNext','下一词'+ic('arrow'),'primary'):l.group<n-1?btn('next','下一组'+ic('next'),'primary'):'')+btn('toTest',ic('shuffle',18)+'测这 '+taught().length+' 词',l.group===n-1&&(!l.guide||end)?'primary':'outline')+'</div></div>'
+ '</div><div class="lessonNav"><div class="row">'+(l.group?btn('previous','上一组','outline small'):'')+(l.guide&&!end?btn('guideNext','下一词','outline small'):l.group<n-1?btn('next','先教下一组','outline small'):'')+'</div>'+btn('toTest','测已教 '+taught().length+' 词','primary')+'</div>'
 }
 function review(){
  let a=due(k,filter)
@@ -466,26 +491,43 @@ function binary(j,word,value,screen=true){
  return '<div class="row binary">'+[0,2].map(g=>btn(screen?'mark:'+j+':'+(g?0:2):'grade:'+j+':'+g,ic(g?'check':'x',24),'judge '+(g?'yes':'no')+(g===value?' active':''),'aria-label="'+esc(word)+(g?' 答对':' 未答对')+'" aria-pressed="'+(g===value)+'"')).join('')+'</div>'
 }
 function pick(){
- const ids=visibleIds(),n=ids.filter(j=>l.marks[j]).length,done=ids.filter(j=>l.marks[j]!==undefined).length,all=done===ids.length
- const name=books[k.b]
- return stepHead(0)+'<div class="heading pickhead"><div><h2>看英文，说中文</h2>'+btn('books',esc(name.name+' · '+name.unit)+ic('down',16),'bare booklink')+'</div><div class="row">'+btn('allUnit','全部带背','outline small')+btn('settings',ic('tune')+'设置','bare small')+'</div></div>'+
- '<div class="panel wordlist">'+ids.map(j=>{
+ const {ids,group,index,screens}=screeningBatch()
+ const willTeach=ids.filter(j=>l.marks[j]).length
+ const askedHere=group.filter(j=>l.marks[j]!==undefined).length
+ const unasked=ids.filter(j=>l.marks[j]===undefined).length
+ const book=books[k.b]
+ let primary=''
+ if(willTeach)primary=btn('start','开始带背 '+willTeach+' 词','primary')
+ else if(index+1<screens)primary=btn('pickPage:'+(index+1),'再问 '+Math.min(k.width,ids.length-(index+1)*k.width)+' 词','primary',askedHere===group.length?'':'disabled')
+ else if(!unasked)primary=btn('start',nextUnit()>=0?'进入下一单元':'完成筛词','primary')
+ else primary=btn('pickPage:'+Math.floor(ids.findIndex(j=>l.marks[j]===undefined)/k.width),'继续问剩余词','primary',askedHere===group.length?'':'disabled')
+ return stepHead(0)+'<div class="heading pickhead"><div><h2>先问 '+group.length+' 词</h2><p class="bookline">'+esc(book.name+' · '+book.unit)+'</p></div>'+btn('lessonTools','更多','outline small')+'</div>'+
+ '<div class="heading prompt"><span>孩子看英文说中文，老师点 × 没答出或 ✓ 答对。</span>'+(screens>1?'<small>第 '+(index+1)+' / '+screens+' 批</small>':'')+'</div>'+
+ '<div class="panel wordlist">'+group.map(j=>{
  const [w,m]=term(j),value=l.marks[j]===undefined?null:l.marks[j]?0:2
  return '<div class="judgeRow '+(value===0?'bad':value===2?'good':'')+'" data-word="'+j+'">'+btn('listen:'+j,ic('sound')+esc(w),'bare eng')+btn('gloss:'+j,l.show.includes(j)?esc(m):'词义','bare gloss')+binary(j,w,value)+'</div>'
- }).join('')+(!ids.length?'<div class="empty">本单元已经问完了</div>':'')+'</div>'+
- '<div class="bottom panel"><div class="row">已问 '+done+' / '+ids.length+btn('undoPick',ic('undo',16)+'撤销','bare small',l.undo.length?'':'disabled')+'</div>'+
- (n?btn('start','开始带背 '+n+' 词','primary'):all?btn('start',nextUnit()>=0?'进入下一单元':'完成筛词','primary'):'<span class="muted">× 没答出　✓ 答对</span>')+'</div>'
+ }).join('')+(!ids.length?'<div class="empty">本单元已经问完</div>':'')+'</div>'+
+ '<div class="bottom panel classBottom"><div class="row"><span>本批已问 '+askedHere+' / '+group.length+'</span>'+btn('undoPick',ic('undo',16)+'撤销','bare small',l.undo.length?'':'disabled')+'</div><div class="row">'+
+ (index>0?btn('pickPage:'+(index-1),'上一批','bare small'):'')+
+ (willTeach&&index+1<screens?btn('pickPage:'+(index+1),'再问一批','outline small'):'')+
+ primary+'</div></div>'
 }
 function testView(){
  const {rows,queue}=testState(),count=rows.filter(r=>r.first!==null).length,n=rows.length
- let head=l.kind==='课堂'?stepHead(2):'<div class="heading">'+selector()+'<h2>课前抽查</h2>'+btn('pause','保存退出','outline small')+'</div>'
+ const reviewRound=l.kind==='复习'
+ const head=stepHead(2,reviewRound?'课前复习':null)
  const first=rows.filter(r=>r.first===2).length,passed=first+rows.filter(r=>r.retry===2).length
- if(!queue.length)return head+'<div class="panel quiz"><div class="finish">'+logo+'<h2>本轮通过率 '+percent(passed,n)+'</h2><p>'+n+' 词中 '+first+' 个一次答对，'+(passed-first)+' 个再测答对，'+(n-passed)+' 个还要练。</p><div class="row">'+btn('undoTest','撤销上一题','outline')+btn('finish',l.kind==='复习'?'保存抽查':'结束课堂','primary')+'</div></div></div>'
+ if(!queue.length){
+  const continueLabel=reviewRound?'继续上课':l.original?.ids.length>n?'继续带背':'继续问词'
+  return head+'<div class="panel quiz"><div class="finish"><h2>本轮 '+n+' 词已测完</h2><p>'+first+' 词一次答对，'+(passed-first)+' 词再测答对，'+(n-passed)+' 词还要练。</p><div class="row">'+btn('undoTest','撤销上一题','bare small')+btn('finish','下课并生成日报','outline')+btn('continueQuiz',continueLabel,'primary')+'</div></div></div>'
+ }
  const retry=count===n,group=queue.filter(i=>(rows[i].first!==null)===retry).slice(0,5)
- return head+'<div class="heading pickhead"><h2>'+(retry?'再问一遍':'看英文，说中文')+'</h2><span class="muted">'+(retry?'剩余 '+queue.length+' 词':'已问 '+count+' / '+n)+'</span></div><div class="panel wordlist">'+group.map(i=>{
+ const label=retry?'错词再测':reviewRound?'课前复习':'课堂测验'
+ const explanation=retry?'把刚才没答出的词再问一次。':reviewRound?'抽查今天需要复习的词。':'测已带背的词，孩子看英文说中文。'
+ return head+'<div class="heading pickhead"><div><h2>'+label+' · '+(retry?queue.length:n)+' 词</h2><p class="bookline">'+explanation+'</p></div><span class="muted">'+(retry?'还剩 '+queue.length+' 词':'已问 '+count+' / '+n)+'</span></div><div class="panel wordlist">'+group.map(i=>{
   const {b,j}=rows[i],[w,m]=books[b].list[j]
   return '<div class="judgeRow">'+btn('say:'+b+':'+j,ic('sound')+esc(w),'bare eng')+btn('verify:'+i,l.reveal===i?esc(m):'词义','bare gloss')+binary(i,w,null,false)+'</div>'
- }).join('')+'</div><div class="bottom panel">'+btn('undoTest',ic('undo')+'撤销','bare',l.events.length?'':'disabled')+btn('early','提前下课','outline small',count?'':'disabled')+'</div>'
+ }).join('')+'</div><div class="bottom panel">'+btn('undoTest',ic('undo')+'撤销','bare',l.events.length?'':'disabled')+btn('early','提前结束本轮','outline small',count?'':'disabled')+'</div>'
 }
 
 let previewMode=false,onlineFamily='',familyTasks=[],phoneMessage='',sending=Promise.resolve()
@@ -622,6 +664,14 @@ function refOf(j,x=l){return j<books[k.b].list.length?[k.b,j]:x.extra[j-books[k.
 function term(j,x=l){let [b,t]=refOf(j,x);return books[b].list[t]}
 function indices(x=l){return Array.from({length:books[k.b].list.length+(x.extra||[]).length},(_,i)=>i)}
 function visibleIds(){return indices().filter(j=>l.again||l.marks[j]!==undefined||(!k.screen?.[refKey(refOf(j))]&&!k.mem[refKey(refOf(j))]))}
+function screeningBatch(){
+ const ids=visibleIds()
+ const size=k.width
+ const screens=Math.ceil(ids.length/size)
+ const firstUnanswered=Math.max(0,ids.findIndex(j=>l.marks[j]===undefined))
+ const index=Math.max(0,Math.min(screens-1,l.pickPage??Math.floor(firstUnanswered/size)))
+ return {ids,group:ids.slice(index*size,(index+1)*size),index,screens}
+}
 function nextUnit(){return books.findIndex((b,i)=>i>k.b&&b.vol!=null&&b.vol===books[k.b].vol&&!b.isNames)}
 function addRefs(refs){
  if(l?.phase==='test')return notice('先完成这轮测验')
@@ -634,7 +684,7 @@ function addRefs(refs){
   if(n===undefined){n=indices().length;l.extra.push([b,j])}
   if(l.phase==='learn'&&l.ids.includes(n))continue
   if(l.phase==='pick'&&l.marks[n])continue
-  l.marks[n]=2;if(l.phase==='learn')l.ids.push(n)
+  l.marks[n]=2;if(l.phase==='learn')l.ids.push(n);else l.pickPage=Math.floor(visibleIds().indexOf(n)/k.width)
   count++
  }
  l.undo=[];save();notice(count?'已加入本课 '+count+' 词':'本课已有这些词')
@@ -656,10 +706,10 @@ function quizStart(){
  quiz(ids.map(j=>refOf(j,x)));l.original=x;go('lesson')
 }
 function begin(){
- if(l?.phase==='test')return go('lesson')
+ if(l?.phase==='test'||l?.phase==='learn'||pendingReport()?.day===today())return go('lesson')
  const todo=recommend(k)
  if(todo.length&&k.skipDay!==today()){
-  return pop(esc(k.name)+' · 今天先复习','<p>建议先问 '+todo.length+' 个词，答完接着学新词。</p><p class="wordPreview">'+esc(todo.map(x=>books[x.b].list[x.j][0]).join(' / '))+'</p>'+btn('quickReview','开始抽查','primary full')+btn('skipReview','先学新词','outline full'))
+  return pop('课前复习 · '+todo.length+' 词','<p>先问今天要复习的词，答完就能接着上课。</p>'+btn('quickReview','开始复习 '+todo.length+' 词','primary full')+btn('skipReview',l?.phase==='learn'?'直接继续带背':'直接学新词','outline full'))
  }
  go('lesson')
 }
@@ -675,7 +725,7 @@ function recommend(p){
  for(const m of due(p))weak.set(m.b+'-'+m.j,m)
  return Array.from(weak.values()).slice(0,10)
 }
-function completeQuiz(){
+function completeQuiz(continueClass=false){
  const session=l,{rows}=testState(),results=rows.filter(x=>x.first!==null)
  if(!results.length)return notice('请先完成一道题')
  const day=today()
@@ -704,11 +754,27 @@ function completeQuiz(){
   remaining=ids.length
   setLesson(ids.length?{...learn(ids,k.width),extra:x?.extra||[],visited:[0],guide:!!k.guided}:null)
  }
- const r={day,kind:session.kind,results,unseen:Math.max(remaining,rows.length-results.length)}
+ const r={day,kind:session.kind,results,unseen:Math.max(remaining,rows.length-results.length),pending:true}
  k.reports.unshift(r)
- makeDailyTask(r)
+ if(continueClass)return go('lesson')
+ closeClass(r)
+}
+function pendingReport(){return k.reports.find(r=>r.pending)}
+function closeClass(report=pendingReport()){
+ if(!report)return go('home')
+ const reports=k.reports.filter(r=>r.pending&&r.day===report.day)
+ makeDailyTask(report)
+ for(const r of reports)delete r.pending
  go('report')
+ rIndex=k.reports.indexOf(report)
+ draw()
  publishHome(k)
+}
+function lessonTools(){
+ pop('课堂工具',btn('books',l.phase==='learn'?'加词或换教材':'更换教材','outline full')+
+ (l.phase==='learn'?'<p>带背方式</p><div class="segments">'+['音义速记','专注强化','听力强化'].map((label,i)=>pill('mode:'+i,label,l.mode===i)).join('')+'</div>'+btn('backPick','重新选词','bare full'):'')+
+ (l.phase==='pick'&&visibleIds().length?btn('allUnit','带背本单元剩余词','outline full'):'')+
+ btn('settings','课堂设置','bare full')+(pendingReport()?btn('closeClass','下课并生成日报','outline full'):''))
 }
 function testRows(){
  const rows=l.items.map(([b,j])=>({b,j,first:null,retry:null,old:k.mem[b+'-'+j]?.last<today()})),queue=rows.map((_,i)=>i)
@@ -728,32 +794,38 @@ function prefs(){
 function classAction(a,i,j,x){
  switch(a){
  case 'begin':begin();break
+ case 'homeChoose':assign(i);go('home');pull(k);break
+ case 'lessonTools':lessonTools();break
+ case 'closeClass':modal.close();closeClass();break
+ case 'continueQuiz':modal.close();completeQuiz(true);break
+ case 'pickPage':l.pickPage=i;go('lesson');break
  case 'skipReview':modal.close();k.skipDay=today();go('lesson');break
  case 'quickReview':{modal.close();let items=recommend(k);if(items.length)quiz(items.map(m=>[m.b,m.j]),'复习',l);go('lesson');break}
  case 'addTerm':addRefs([[i,j]]);break
  case 'settings':case 'preferences':prefs();break
- case 'again':l.again=!l.again;modal.close();draw();break
+ case 'again':l.again=!l.again;l.pickPage=0;modal.close();draw();break
  case 'size':case 'order':case 'guided':
-  if(a==='size'){k.width=i;if(l?.phase==='learn'){let z=l.group*l.width+l.focus;l.group=Math.floor(z/i);l.focus=z%i;l.step=0;l.visited=Array.from({length:l.group+1},(_,a)=>a)}if(l&&l.phase!=='test')l.width=i}
+  if(a==='size'){k.width=i;if(l?.phase==='learn'){let z=l.group*l.width+l.focus;l.group=Math.floor(z/i);l.focus=z%i;l.step=0;l.visited=Array.from({length:l.group+1},(_,a)=>a)}if(l&&l.phase!=='test')l.width=i;if(l?.phase==='pick')delete l.pickPage}
   if(a==='order'){k.random=!!i;if(l?.phase==='pick')l.random=!!i}
   if(a==='guided'){k.guided=!!i;if(l?.phase==='learn')l.guide=!!i}
   draw();prefs();break
  case 'mark':case 'allUnit':case 'undoPick':
   if(a==='undoPick'){if(l.undo.length)l.marks=l.undo.pop()}
-  else{l.undo.push({...l.marks});if(a==='allUnit')visibleIds().forEach(n=>l.marks[n]=2)
+  else{l.undo.push({...l.marks});if(a==='allUnit'){modal.close();visibleIds().forEach(n=>{if(l.marks[n]===undefined)l.marks[n]=2})}
    else{if(l.marks[i]===j)delete l.marks[i];else l.marks[i]=j;l.show=l.show.filter(t=>t!==i)}}
   draw()
   if(a==='mark'){
-   const id=visibleIds().find(n=>n>i&&l.marks[n]===undefined)
+   const id=screeningBatch().group.find(n=>n>i&&l.marks[n]===undefined)
    let el=document.querySelector('[data-word="'+id+'"]'),bar=document.querySelector('.bottom')
    if(el&&el.getBoundingClientRect().bottom>bar.getBoundingClientRect().top)el.scrollIntoView({block:'center'})
   }break
  case 'start':toLearn();break
  case 'verify':l.reveal=l.reveal===i?null:i;draw();break
  case 'grade':if(testState().queue.includes(i)){l.events.push({idx:i,g:j});l.reveal=null;draw()}break
+ case 'reportMore':pop('日报操作',btn('copy','复制文字日报','outline full')+btn('print','打印日报','outline full'));break
  case 'copy':copyText(reportText(),'家长日报已复制');break
  case 'card':parentCard();break
- case 'share':shareDialog();break
+ case 'share':shareDialog(true);break
  case 'copyLink':copyText($('familyLink').value,'已复制专属复习链接');break
  case 'sync':publishHome(k);break
  case 'receipt':pop('补录家庭复习','<input id="code" placeholder="粘贴孩子的结果链接或回执">'+btn('applyCode','确认补录','primary full'));break
@@ -796,7 +868,7 @@ function phoneRender(){
    html+='<div class="heading"><button class="bare small" data-do="mPause">'+ic('prev')+'稍后再练</button><b>'+(drill.pos+1)+' / '+drill.ids.length+'</b></div><div class="track"><div style="width:'+100*(drill.pos+1)/drill.ids.length+'%"></div></div><div class="question panel phoneCard"><span class="muted">想一想，这个词是什么意思？</span><h1>'+esc(w)+'</h1>'+btn('mSay:'+i,ic('sound',22)+(p?' /'+esc(p)+'/':' 听发音'),'soft')+'<div class="answer">'+(seen?'<strong>'+esc(m)+'</strong>':'<span class="muted">先说出答案，再翻开看看</span>')+'</div></div><div class="phoneActions">'+(seen?btn('mScore:0',ic('undo')+'再练练','chosen g1')+btn('mScore:1',ic('check')+'记得','primary'):btn('mReveal',ic('eye')+'查看答案','primary'))+'</div>'
  }else{
  if(tab==='today'){
- html+='<div class="phoneHero">'+scene()+'<div><span class="eyebrow">课后小练习</span><h1>'+(words.length&&n===words.length?'今天练完啦！':'今日复习')+'</h1><strong>'+n+' <span>/ '+words.length+' 词</span></strong></div></div><div class="heading"><h2>老师的复习单</h2><span class="muted">约 '+Math.max(1,Math.ceil((words.length-n)*.3))+' 分钟</span></div><div class="panel task"><b>'+esc(mobile.title)+'</b><p>'+(n===words.length?(weak.length?'还有 '+weak.length+' 个词想再练练。':'今天的复习已完成，看看自己的记录吧。'):'看英文，回忆中文意思。可以随时停下。')+'</p><div class="track"><div style="width:'+100*n/words.length+'%"></div></div>'+btn(n<words.length?'mStart':weak.length?'mWeak':'mTab:record',(n<words.length?n?'继续复习':'开始复习':weak.length?'再练重点词':'查看复习记录')+ic('arrow'),'primary full')+'</div>'+btn('mTab:weak',ic('star')+'我的重点词 <b>'+weak.length+' 词</b>'+ic('next'),'panel full weakLink')
+ html+='<div class="phoneHero">'+scene()+'<div><h1>'+(words.length&&n===words.length?'今天练完啦！':'今日复习')+'</h1><strong>'+n+' <span>/ '+words.length+' 词</span></strong></div></div><div class="heading"><h2>这次练习</h2><span class="muted">约 '+Math.max(1,Math.ceil((words.length-n)*.3))+' 分钟</span></div><div class="panel task"><b>'+esc(mobile.title)+'</b><p>'+(n===words.length?(weak.length?'还有 '+weak.length+' 个词想再练练。':'今天的复习已完成，看看自己的记录吧。'):'看英文，回忆中文意思。可以随时停下。')+'</p><div class="track"><div style="width:'+100*n/words.length+'%"></div></div>'+btn(n<words.length?'mStart':weak.length?'mWeak':'mTab:record',(n<words.length?n?'继续复习':'开始复习':weak.length?'再练重点词':'查看复习记录')+ic('arrow'),'primary full')+'</div>'
  }else if(tab==='weak'){
  html+='<h1>我的重点词</h1><p>选过“再练练”的词会留在这里。</p>'+(weak.length?'<div class="panel mobileList">'+mobileList(weak)+'</div>'+btn('mWeak','再练这 '+weak.length+' 词'+ic('arrow'),'primary full'):'<div class="panel empty">暂时没有要再练的词</div>'+btn('mTab:today','回到今日复习','soft full'))
  }else{
@@ -804,7 +876,7 @@ function phoneRender(){
  (n&&!previewMode&&mobile.id!=='sh9a01demo'&&(!onlineFamily||mobile.pending)?'<div class="task panel"><b>把结果发给老师</b><p>复制下面的链接发给老师，老师在上课的浏览器打开即可。</p><input readonly id="receipt" value="'+esc(returnLink())+'" aria-label="结果链接">'+btn('mCopy','复制结果链接','primary full')+'</div>':'')+
  '<div class="panel mobileList">'+mobileList(ids)+'</div>'+btn('mAll','全部再练一轮','soft full')
  }
- html+='<div class="mobileNav">'+['today','weak','record'].map((a,i)=>btn('mTab:'+a,ic(['home','star','chart'][i],21)+['今日','重点词','记录'][i],tab===a?'selected':'')).join('')+'</div>'
+ if(n)html+='<div class="mobileNav">'+['today','weak','record'].map((a,i)=>btn('mTab:'+a,ic(['home','star','chart'][i],21)+['今日','重点词','记录'][i],tab===a?'selected':'')).join('')+'</div>'
  }
  $('app').innerHTML='<div class="phoneWrap"><div class="mobile">'+html+'</div></div>'
 }
@@ -894,21 +966,22 @@ function report(){
  return header+'<div class="panel daily"><div class="heading"><div><small>云帆扬 · '+esc(k.grade)+'</small><h2>'+esc(k.name)+'的英语学习日报</h2></div><select id="reports" aria-label="选择日期">'+days.map(d=>'<option value="'+k.reports.findIndex(v=>v.day===d)+'" '+(d===r.day?'selected':'')+'>'+new Date(d*86400000).getUTCFullYear()+'年'+date(d)+'</option>').join('')+'</select></div><p>'+esc(s.course)+'</p>'+
  '<div class="scoreFlex"><div class="ring" style="--p:'+pass+'"><div><strong>'+pass+'</strong>当堂通过率</div></div><div class="scoreBody"><h2>共测 '+s.n+' 词 · 通过 '+s.pass+' 词</h2><p>新学 '+(s.n-s.old)+' 词　复习 '+s.old+' 词</p><div class="spread"><b>首次通过率 '+percent(s.first,s.n)+'</b><span>'+s.first+' / '+s.n+'</span></div><div class="track"><div style="width:'+percent(s.first,s.n)+'"></div></div><p>再测通过 '+s.fixed.length+' 词　还要练 '+s.pending.length+' 词</p></div></div>'+
  '<div class="advice"><b>老师的复习建议</b><p>'+esc(s.advice)+'</p></div><small>首次通过率按第一次回答计算，当堂通过率按最后一次回答计算。每个词只计一次，不含未测词和家庭自评。</small></div>'+
- '<div class="heading reportBtns"><div class="row">'+btn('copy',ic('copy',17)+'复制家长日报','primary')+btn('card','生成分享图','outline')+btn('print',ic('print',17)+'打印','bare small')+'</div>'+btn('lesson',l?'继续上课':'接着学新词','soft')+'</div>'+
- (task?'<div class="panel homeResults"><div class="row">'+ic('home',22)+detail('家庭复习 · 学生自评',receiptText(task))+'</div><div class="row">'+(homeWeak(task).length?btn('homeCheck','抽查这些词','soft small'):'')+btn('share','发复习链接','primary small')+'</div><small class="syncText" data-sync></small></div>':'')+
+ '<div class="heading reportBtns"><div class="row">'+(r.pending?btn('closeClass','下课并生成日报','primary'):btn('card','保存家长日报图','primary')+(task?btn('share','复制复习链接','outline'):'')+btn('reportMore','更多','bare small'))+'</div></div>'+
+ (task?'<div class="panel homeResults"><div class="row">'+ic('home',22)+detail('家庭复习 · 学生自评',receiptText(task))+'</div><div class="row">'+(homeWeak(task).length?btn('homeCheck','抽查这些词','soft small'):'')+'</div><small class="syncText" data-sync></small></div>':'')+
  '<details class="panel breakdown"><summary>查看逐词结果 · '+s.n+' 词</summary><div class="record labels"><span>单词</span><span>首次</span><span>当堂结果</span><span>建议复习</span></div>'+s.rows.map(x=>'<div class="record"><div><b>'+esc(x.word)+'</b><small>'+sourceOf(x.b)+'</small></div><span>'+rate[x.first]+'</span><span class="tag '+(x.passed?'':'amber')+'">'+(x.passed?x.first===2?'通过':'再测通过':'还要练')+'</span><span>'+date(x.due??r.day+1)+'</span></div>').join('')+'</details>'
 }
 function phoneOpen(){
  previewMode=true;page='phone';window.scrollTo(0,0)
  const t=k.home||makeTask(k.reports[0]);phoneInit({...t,id:'preview',answers:{},drill:null})
 }
-function shareDialog(){
+function shareDialog(autoCopy=false){
  const r=k.reports[rIndex],task=taskFor(k,r)
  if(!task)return
  const synced=!!(k.family&&task.synced)
  const base=location.protocol==='file:'?'https://shaofengzou233-cell.github.io/ciya-shanghai-demo/student.html':new URL('student.html',location.href).href
  const link=base+'?v=home8#'+(synced?'f='+k.family+'.'+task.id+'.':'t=')+pack(publicTask(task))
  pop('家庭复习 · '+esc(k.name),'<p>'+esc(task.title)+' · '+task.words.length+' 词</p><small>'+(synced?'孩子打开链接即可复习，完成后自动回传。此链接可查看这个学员的复习任务，请单独发送给家长。':'孩子练完把结果链接发回来，老师在上课的浏览器打开即可导入。')+'</small><input readonly style="width:100%" id="familyLink" aria-label="复习链接" value="'+esc(link)+'">'+btn('copyLink','复制复习链接','primary full')+(!synced?btn('sync','重试同步','outline full'):'')+btn('receipt','导入结果链接','bare full'))
+ if(autoCopy)copyText(link,'已复制专属复习链接')
 }
 function parentCard(){
  const day=k.reports[rIndex].day,s=daily(day)
@@ -961,6 +1034,7 @@ function parentCard(){
 function draw(){
  if(page==='phone')return phoneRender()
  if(page==='lesson'&&!l)setLesson(selection(k.b))
+ if(page==='lesson'&&l.phase==='pick'&&l.pickPage==null)l.pickPage=screeningBatch().index
  save()
  $('app').innerHTML=header()+'<main class="wrap '+page+'">'+(page==='home'?home():page==='library'?library():page==='review'?review():page==='report'?report():l.phase==='learn'?learnView():l.phase==='pick'?pick():testView())+'</main>'
  syncLabel()
@@ -989,6 +1063,7 @@ function act(a,x,y){
  if(a==='lesson'&&page==='home'){modal.close();return begin()}
  if(keys.includes(a)){modal.close();return go(a)}
  if(a==='pause')return go('home')
+ if(a==='mainMenu')return pop('更多',btn('books','教材与词库','outline full')+btn('report','家长日报','outline full')+btn('review','复习记录','outline full')+btn('phone','学生端预览','outline full')+btn('account','课堂与账号设置','bare full'))
  if(a==='account')return pop('陈老师 · 云帆扬示范校区','<p>线下一对一 · 本机教师原型</p><p>上海教材词库与示例学员。切换学员会保留未上完的课堂，档案保存在此浏览器。结课后同步加密复习单和自评。请勿录入真实个人资料。</p>'+btn('preferences','课堂设置','outline full')+btn('switch','切换学员','soft full')+btn('reset','恢复示例数据','outline full'))
  if(a==='reset')return ask('恢复示例数据？','本机原型中新增的学员、词表和练习记录将清除。','resetYes','确认恢复')
  if(a==='resetYes'){modal.close();try{db.kids.forEach(p=>[p.home,...p.reports.map(r=>r.pastHome)].forEach(t=>{if(t)localStorage.removeItem('ciya.home.'+t.id)}))}catch{}db=seed();books.length=builtInCount;assign(0);return go('home')}
@@ -998,7 +1073,7 @@ function act(a,x,y){
  if(a==='switch')return pop('切换学员',db.kids.map((p,n)=>btn('switchTo:'+n,avatar(p.face,40)+detail(esc(p.name),esc(p.grade)+' · '+esc(books[p.b].name))+(p===k?ic('check'):ic('next')),'option bare')).join(''))
  if(['kid','open','due','switchTo'].includes(a)){modal.close();assign(i);save();pull(k);if(a==='switchTo'&&page==='library')return currentShelf();if(a==='kid')return pop(esc(k.name)+' · '+esc(k.grade),'<p>'+esc(books[k.b].name)+' / '+esc(books[k.b].unit)+'</p>'+btn('begin',l?'继续课堂':'开始上课','primary full')+btn('review','复习中心 · '+due(k).length+' 词到期','outline full')+btn('report','家长日报','outline full')+btn('phone','学生端预览','outline full'))
  if(a==='open')return begin();return go(a==='switchTo'?page:'review')}
- if(a==='books')return currentShelf()
+ if(a==='books'){modal.close();return currentShelf()}
  if(a==='shelf')return openShelf(i)
  if(a==='vol'){volume=i;draw();return}
  if(a==='use')return useBook(i)
@@ -1019,8 +1094,8 @@ function act(a,x,y){
   if(l.all){l.show=groupWords().filter(v=>v!==i);l.all=false}
   else l.show=l.show.includes(i)?l.show.filter(v=>v!==i):[...l.show,i]
  }
- if(a==='backPick'){l.phase='pick';l.show=[];l.all=false}
- if(a==='mode'){l.mode=i;l.show=[];l.all=false}
+ if(a==='backPick'){modal.close();l.phase='pick';l.show=[];l.all=false}
+ if(a==='mode'){modal.close();l.mode=i;l.show=[];l.all=false}
  if(a==='word'){l.focus=i;readWord(term(groupWords()[i])[0])}
  if(a==='revealAll'){l.all=!l.all;l.show=[]}
  if(a==='guide'){l.guide=!l.guide;wipe();notice(l.guide?'按“下一词”循环回点，也可自由点读':'自由点读')}
@@ -1031,9 +1106,9 @@ function act(a,x,y){
  if(a==='batch'){if(l?.phase==='test')return ask('有未完成的测验','先接着完成当前测验，再开始另一轮抽查。','lesson','继续测验')
  quiz(due(k,filter).slice(0,10).map(m=>[m.b,m.j]),'复习',l);return go('lesson')}
  if(a==='undoTest'&&l.events.length){l.events.pop();l.reveal=null}
- if(a==='early')return ask('结束本轮测验？','只统计实际测过的词。未测词保留进度，未做的再测不会记为独立答对。','finish','生成报告')
+ if(a==='early')return pop('提前结束本轮','<p>保存已经问过的词，没问的词可以下次继续。</p>'+btn('continueQuiz','保存本轮，继续上课','primary full')+btn('finish','下课并生成日报','outline full'))
  if(a==='finish'){modal.close();return completeQuiz()}
- if(a==='print')return window.print()
+ if(a==='print'){modal.close();return window.print()}
  draw()
 }
 document.addEventListener('click',e=>{let b=e.target.closest('[data-do]');if(b&&!b.disabled)act(...b.dataset.do.split(':'))})
