@@ -555,7 +555,7 @@ async function pull(p){
   let change=false
   for(const task of allTasks(p)){
    const before=JSON.stringify(task.answers)
-   if(answers[task.id])mergeScore(task,answers[task.id])
+   if(!task.localReceipt&&answers[task.id])mergeScore(task,answers[task.id])
    if(before!==JSON.stringify(task.answers))change=true
   }
   if(change){save();if(k===p&&!modal.open&&['home','report'].includes(page)&&!$('q')?.value)draw()}
@@ -587,7 +587,7 @@ async function openStudent(sample){
    if(!/^[a-z0-9]{1,64}$/.test(t.id)||!Array.isArray(t.words)||!t.words.length)throw Error()
    return phoneInit(publicTask(t))
   }
-  const [secret,id]=hash.slice(2).split('.')
+  const [secret,id,backup]=hash.slice(2).split('.')
   if(!hash.startsWith('f=')||!/^[a-f0-9]{64}$/.test(secret))throw Error()
   $('app').innerHTML='<div class="empty">正在读取你的复习单…</div>'
   onlineFamily=secret
@@ -599,6 +599,7 @@ async function openStudent(sample){
    try{localStorage.setItem('yf.list.'+secret,JSON.stringify(data))}catch{}
   }catch{data=JSON.parse(localStorage.getItem('yf.list.'+secret)||'[]')}
   familyTasks=data
+  if(!data.length&&backup){onlineFamily='';return phoneInit(publicTask(JSON.parse(decoder.decode(un64(backup)))))}
   if(!data.length)throw Error()
   const pos=data.findIndex(t=>t.id===id)
   selectMobile(pos<0?0:pos)
@@ -755,11 +756,11 @@ function classAction(a,i,j,x){
  case 'share':shareDialog();break
  case 'copyLink':copyText($('familyLink').value,'已复制专属复习链接');break
  case 'sync':publishHome(k);break
- case 'receipt':pop('补录家庭复习','<input id="code" placeholder="粘贴孩子的回执">'+btn('applyCode','确认补录','primary full'));break
+ case 'receipt':pop('补录家庭复习','<input id="code" placeholder="粘贴孩子的结果链接或回执">'+btn('applyCode','确认补录','primary full'));break
  case 'applyCode':{
-  const [v,id,score]=$('code').value.trim().split('.'),task=allTasks(k).find(t=>t.id===id)
+  const [v,id,score]=$('code').value.trim().split('#r=').pop().split('.'),task=allTasks(k).find(t=>t.id===id)
   if(v!=='CY1'||!task||!mergeScore(task,score))return notice('请检查学员和回执')
-  modal.close();draw();notice('家庭复习已记录');break}
+  task.localReceipt=true;modal.close();draw();notice('家庭复习已记录');break}
  case 'homeCheck':{if(l?.phase==='test'){go('lesson');break}
   const refs=homeWeak(taskFor(k,k.reports[rIndex]));if(refs.length)quiz(refs,'复习',l);go('lesson');break}
  default:return false
@@ -788,7 +789,7 @@ function mobileList(ids){
 function phoneRender(){
  let {words,answers}=mobile,ids=words.map((_,i)=>i),n=Object.keys(answers).length,weak=ids.filter(i=>answers[i]?.last===0),first=ids.filter(i=>answers[i]?.first===1).length
  const title='<div class="phoneHead">'+avatar(mobile.face,39)+detail(esc(mobile.name),'云帆扬 · 学生端')+(typeof standalone==='undefined'?btn('leavePhone','返回教师端','outline small'):logo)+'</div>'
- let html=title+(previewMode?'<small>预览模式 · 不计入学习记录</small>':mobile.id==='sh9a01demo'?'<small>示例练习 · 个人任务请使用老师发的链接</small>':onlineFamily?'<small>'+esc(phoneMessage)+'</small>'+(mobile.pending&&!drill?btn('mRetry','重试回传','bare small'):''):'<small>离线练习 · 完成后请把回执发给老师</small>')
+ let html=title+(previewMode?'<small>预览模式 · 不计入学习记录</small>':mobile.id==='sh9a01demo'?'<small>示例练习 · 个人任务请使用老师发的链接</small>':onlineFamily?'<small>'+esc(phoneMessage)+'</small>'+(mobile.pending&&!drill?btn('mRetry','重试回传','bare small'):''):'<small>离线练习 · 练完把结果链接发给老师</small>')
  if(familyTasks.length>1&&!drill)html+='<details class="task panel"><summary>切换复习单 · '+familyTasks.length+' 份</summary>'+familyTasks.map((t,i)=>btn('mTask:'+i,esc(t.title)+(t.id===mobile.id?' · 当前':''),'bare full')).join('')+'</details>'
  if(drill){
    let i=drill.ids[drill.pos],[w,m,p]=words[i]
@@ -800,7 +801,7 @@ function phoneRender(){
  html+='<h1>我的重点词</h1><p>选过“再练练”的词会留在这里。</p>'+(weak.length?'<div class="panel mobileList">'+mobileList(weak)+'</div>'+btn('mWeak','再练这 '+weak.length+' 词'+ic('arrow'),'primary full'):'<div class="panel empty">暂时没有要再练的词</div>'+btn('mTab:today','回到今日复习','soft full'))
  }else{
  html+='<h1>复习记录</h1><p>本次任务 · 自评</p><div class="metrics panel">'+big(n,'已复习')+big(first,'首次记得')+big(weak.length,'再练练')+'</div>'+
- (n&&!previewMode&&mobile.id!=='sh9a01demo'&&!onlineFamily?(typeof standalone!=='undefined'?'<div class="task panel"><b>给老师的复习回执</b><p>复制回执，交给老师导入课堂。</p><input readonly id="receipt" value="'+esc(resultCode())+'" aria-label="回执码">'+btn('mCopy','复制回执','soft full')+'</div>':'<p>预览不记分。</p>'):'')+
+ (n&&!previewMode&&mobile.id!=='sh9a01demo'&&(!onlineFamily||mobile.pending)?'<div class="task panel"><b>把结果发给老师</b><p>复制下面的链接发给老师，老师在上课的浏览器打开即可。</p><input readonly id="receipt" value="'+esc(returnLink())+'" aria-label="结果链接">'+btn('mCopy','复制结果链接','primary full')+'</div>':'')+
  '<div class="panel mobileList">'+mobileList(ids)+'</div>'+btn('mAll','全部再练一轮','soft full')
  }
  html+='<div class="mobileNav">'+['today','weak','record'].map((a,i)=>btn('mTab:'+a,ic(['home','star','chart'][i],21)+['今日','重点词','记录'][i],tab===a?'selected':'')).join('')+'</div>'
@@ -827,13 +828,19 @@ function mobileAction(a,id){
  seen=false;drill.pos++
  if(drill.pos===drill.ids.length){tab='record';drill=null}
  }
- if(a==='mCopy'){const t=$('receipt');t.select();try{if(!document.execCommand('copy'))throw Error();notice('回执已复制')}catch{notice('已选中回执，长按复制')};return}
+ if(a==='mCopy'){const t=$('receipt');t.select();try{if(!document.execCommand('copy'))throw Error();notice('结果链接已复制')}catch{notice('已选中链接，长按复制')};return}
  mobile.drill=drill;phoneSave()
  if(a==='mScore')pushAnswer()
  phoneRender();window.scrollTo(0,0)
 }
 
 window.addEventListener('online',()=>{if(onlineFamily&&mobile?.pending)pushAnswer()})
+
+function returnLink(){
+ const url=location.protocol==='file:'?'https://shaofengzou233-cell.github.io/ciya-shanghai-demo/':new URL('./',location.href).href
+ return url+'?v=home8#r='+resultCode()
+}
+window.addEventListener('hashchange',()=>{if(typeof standalone!=='undefined')location.reload()})
 
 function percent(n,d){return d?(n===d?'100':(Math.min(99.9,Math.round(1000*n/d)/10)))+'%':'—'}
 function daily(day){
@@ -900,8 +907,8 @@ function shareDialog(){
  if(!task)return
  const synced=!!(k.family&&task.synced)
  const base=location.protocol==='file:'?'https://shaofengzou233-cell.github.io/ciya-shanghai-demo/student.html':new URL('student.html',location.href).href
- const link=base+'#'+(synced?'f='+k.family+'.'+task.id:'t='+pack(publicTask(task)))
- pop('家庭复习 · '+esc(k.name),'<p>'+esc(task.title)+' · '+task.words.length+' 词</p><small>'+(synced?'孩子打开链接即可复习，完成后自动回传。此链接可查看这个学员的复习任务，请单独发送给家长。':'暂时无法自动同步。可先发离线任务链接，孩子练完后复制回执。')+'</small><input readonly style="width:100%" id="familyLink" aria-label="复习链接" value="'+esc(link)+'">'+btn('copyLink','复制复习链接','primary full')+(!synced?btn('sync','重试同步','outline full'):'')+btn('receipt','补录回执','bare full'))
+ const link=base+'?v=home8#'+(synced?'f='+k.family+'.'+task.id+'.':'t=')+pack(publicTask(task))
+ pop('家庭复习 · '+esc(k.name),'<p>'+esc(task.title)+' · '+task.words.length+' 词</p><small>'+(synced?'孩子打开链接即可复习，完成后自动回传。此链接可查看这个学员的复习任务，请单独发送给家长。':'孩子练完把结果链接发回来，老师在上课的浏览器打开即可导入。')+'</small><input readonly style="width:100%" id="familyLink" aria-label="复习链接" value="'+esc(link)+'">'+btn('copyLink','复制复习链接','primary full')+(!synced?btn('sync','重试同步','outline full'):'')+btn('receipt','导入结果链接','bare full'))
 }
 function parentCard(){
  const day=k.reports[rIndex].day,s=daily(day)
@@ -1040,5 +1047,28 @@ window.addEventListener('focus',refreshHome)
 window.addEventListener('online',refreshHome)
 document.addEventListener('visibilitychange',refreshHome)
 setInterval(()=>{if(['report','home'].includes(page))refreshHome()},12000)
+function receive(){
+ if(!location.hash.startsWith('#r='))return
+ const code=location.hash.slice(3)
+ const [v,id,score]=code.split('.')
+ const idx=db.kids.findIndex(p=>allTasks(p).some(t=>t.id===id))
+ if(v!=='CY1'||idx<0||!/^[0123_]+$/.test(score)){
+  pop('请在上课的浏览器打开','<p>这台设备没有找到对应的复习单。把链接复制到老师上课时的浏览器即可。</p><input readonly style="width:100%" value="'+esc(location.href)+'">')
+  return
+ }
+ const student=db.kids[idx],task=allTasks(student).find(t=>t.id===id)
+ if(task.words.length!==score.length)return notice('回执与这份复习单的词数不符')
+ assign(idx)
+ const previous=JSON.stringify(task.answers)
+ mergeScore(task,score)
+ task.localReceipt=true
+ const i=k.reports.findIndex(r=>taskFor(k,r)===task)
+ history.replaceState(null,'',location.pathname+location.search)
+ go('report')
+ if(i>=0){rIndex=i;draw()}
+ notice(previous===JSON.stringify(task.answers)?'已是最新记录':'已收到 '+k.name+' 的家庭复习结果')
+}
+window.addEventListener('hashchange',receive)
+receive()
 
 </script></body></html>

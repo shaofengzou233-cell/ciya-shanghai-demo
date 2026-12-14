@@ -356,7 +356,7 @@ async function pull(p){
   let change=false
   for(const task of allTasks(p)){
    const before=JSON.stringify(task.answers)
-   if(answers[task.id])mergeScore(task,answers[task.id])
+   if(!task.localReceipt&&answers[task.id])mergeScore(task,answers[task.id])
    if(before!==JSON.stringify(task.answers))change=true
   }
   if(change){save();if(k===p&&!modal.open&&['home','report'].includes(page)&&!$('q')?.value)draw()}
@@ -388,7 +388,7 @@ async function openStudent(sample){
    if(!/^[a-z0-9]{1,64}$/.test(t.id)||!Array.isArray(t.words)||!t.words.length)throw Error()
    return phoneInit(publicTask(t))
   }
-  const [secret,id]=hash.slice(2).split('.')
+  const [secret,id,backup]=hash.slice(2).split('.')
   if(!hash.startsWith('f=')||!/^[a-f0-9]{64}$/.test(secret))throw Error()
   $('app').innerHTML='<div class="empty">正在读取你的复习单…</div>'
   onlineFamily=secret
@@ -400,6 +400,7 @@ async function openStudent(sample){
    try{localStorage.setItem('yf.list.'+secret,JSON.stringify(data))}catch{}
   }catch{data=JSON.parse(localStorage.getItem('yf.list.'+secret)||'[]')}
   familyTasks=data
+  if(!data.length&&backup){onlineFamily='';return phoneInit(publicTask(JSON.parse(decoder.decode(un64(backup)))))}
   if(!data.length)throw Error()
   const pos=data.findIndex(t=>t.id===id)
   selectMobile(pos<0?0:pos)
@@ -427,7 +428,7 @@ function mobileList(ids){
 function phoneRender(){
  let {words,answers}=mobile,ids=words.map((_,i)=>i),n=Object.keys(answers).length,weak=ids.filter(i=>answers[i]?.last===0),first=ids.filter(i=>answers[i]?.first===1).length
  const title='<div class="phoneHead">'+avatar(mobile.face,39)+detail(esc(mobile.name),'云帆扬 · 学生端')+(typeof standalone==='undefined'?btn('leavePhone','返回教师端','outline small'):logo)+'</div>'
- let html=title+(previewMode?'<small>预览模式 · 不计入学习记录</small>':mobile.id==='sh9a01demo'?'<small>示例练习 · 个人任务请使用老师发的链接</small>':onlineFamily?'<small>'+esc(phoneMessage)+'</small>'+(mobile.pending&&!drill?btn('mRetry','重试回传','bare small'):''):'<small>离线练习 · 完成后请把回执发给老师</small>')
+ let html=title+(previewMode?'<small>预览模式 · 不计入学习记录</small>':mobile.id==='sh9a01demo'?'<small>示例练习 · 个人任务请使用老师发的链接</small>':onlineFamily?'<small>'+esc(phoneMessage)+'</small>'+(mobile.pending&&!drill?btn('mRetry','重试回传','bare small'):''):'<small>离线练习 · 练完把结果链接发给老师</small>')
  if(familyTasks.length>1&&!drill)html+='<details class="task panel"><summary>切换复习单 · '+familyTasks.length+' 份</summary>'+familyTasks.map((t,i)=>btn('mTask:'+i,esc(t.title)+(t.id===mobile.id?' · 当前':''),'bare full')).join('')+'</details>'
  if(drill){
    let i=drill.ids[drill.pos],[w,m,p]=words[i]
@@ -439,7 +440,7 @@ function phoneRender(){
  html+='<h1>我的重点词</h1><p>选过“再练练”的词会留在这里。</p>'+(weak.length?'<div class="panel mobileList">'+mobileList(weak)+'</div>'+btn('mWeak','再练这 '+weak.length+' 词'+ic('arrow'),'primary full'):'<div class="panel empty">暂时没有要再练的词</div>'+btn('mTab:today','回到今日复习','soft full'))
  }else{
  html+='<h1>复习记录</h1><p>本次任务 · 自评</p><div class="metrics panel">'+big(n,'已复习')+big(first,'首次记得')+big(weak.length,'再练练')+'</div>'+
- (n&&!previewMode&&mobile.id!=='sh9a01demo'&&!onlineFamily?(typeof standalone!=='undefined'?'<div class="task panel"><b>给老师的复习回执</b><p>复制回执，交给老师导入课堂。</p><input readonly id="receipt" value="'+esc(resultCode())+'" aria-label="回执码">'+btn('mCopy','复制回执','soft full')+'</div>':'<p>预览不记分。</p>'):'')+
+ (n&&!previewMode&&mobile.id!=='sh9a01demo'&&(!onlineFamily||mobile.pending)?'<div class="task panel"><b>把结果发给老师</b><p>复制下面的链接发给老师，老师在上课的浏览器打开即可。</p><input readonly id="receipt" value="'+esc(returnLink())+'" aria-label="结果链接">'+btn('mCopy','复制结果链接','primary full')+'</div>':'')+
  '<div class="panel mobileList">'+mobileList(ids)+'</div>'+btn('mAll','全部再练一轮','soft full')
  }
  html+='<div class="mobileNav">'+['today','weak','record'].map((a,i)=>btn('mTab:'+a,ic(['home','star','chart'][i],21)+['今日','重点词','记录'][i],tab===a?'selected':'')).join('')+'</div>'
@@ -466,13 +467,19 @@ function mobileAction(a,id){
  seen=false;drill.pos++
  if(drill.pos===drill.ids.length){tab='record';drill=null}
  }
- if(a==='mCopy'){const t=$('receipt');t.select();try{if(!document.execCommand('copy'))throw Error();notice('回执已复制')}catch{notice('已选中回执，长按复制')};return}
+ if(a==='mCopy'){const t=$('receipt');t.select();try{if(!document.execCommand('copy'))throw Error();notice('结果链接已复制')}catch{notice('已选中链接，长按复制')};return}
  mobile.drill=drill;phoneSave()
  if(a==='mScore')pushAnswer()
  phoneRender();window.scrollTo(0,0)
 }
 
 window.addEventListener('online',()=>{if(onlineFamily&&mobile?.pending)pushAnswer()})
+
+function returnLink(){
+ const url=location.protocol==='file:'?'https://shaofengzou233-cell.github.io/ciya-shanghai-demo/':new URL('./',location.href).href
+ return url+'?v=home8#r='+resultCode()
+}
+window.addEventListener('hashchange',()=>{if(typeof standalone!=='undefined')location.reload()})
 
 const standalone=true
 document.addEventListener('click',e=>{let b=e.target.closest('[data-do]');if(b&&!b.disabled)mobileAction(...b.dataset.do.split(':'))})
