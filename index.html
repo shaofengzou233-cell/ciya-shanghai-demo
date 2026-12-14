@@ -317,7 +317,7 @@ function when(d){return d===today()?'今天':d===today()-1?'昨天':date(d)}
 function shuffle(arr){let a=arr.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}if(a.length>1&&a.every((x,i)=>x===arr[i]))a.push(a.shift());return a}
 function learn(ids,width){return {phase:'learn',ids,marks:Object.fromEntries(ids.map(i=>[i,2])),undo:[],width,group:0,focus:0,mode:0,guide:false,step:0,show:[],heard:[],all:false}}
 function makeKid(name,grade,b,face){return {name,grade,b,face,width:grade.includes('小学')?3:5,mem:{},reports:[],lesson:null}}
-const defaultStudent='李泽好',defaultGrade='初二（八年级）'
+const defaultStudent='李泽浩',defaultGrade='初二（八年级）'
 function seed(){
  const kids=[makeKid(defaultStudent,defaultGrade,schoolBook(7),0),makeKid('陈一诺','六年级',schoolBook(5),1),makeKid('许知远','高一',schoolBook(9),2),makeKid('周可可','七年级',schoolBook(6),3)]
  return {kids,current:0,extra:[]}
@@ -346,8 +346,9 @@ let db,localOK=true
 try{db=restore()}catch{db=seed();localOK=false}
 // Upgrade the first sample only. Existing lessons keep their original word indices.
 const sample=db.kids[0]
-if(sample?.face===0 && sample.grade==='小学一年级' && ['林小满','李泽浩',defaultStudent].includes(sample.name)){
- sample.name=defaultStudent
+const formerPrimary=sample?.grade==='小学一年级' && ['林小满','李泽好',defaultStudent].includes(sample.name)
+const formerEighth=sample?.grade===defaultGrade && sample.name==='李泽好'
+if(sample?.face===0 && formerPrimary){
  sample.grade=defaultGrade
  if(sample.b===2 && !sample.lesson){
   sample.b=schoolBook(7)
@@ -355,6 +356,9 @@ if(sample?.face===0 && sample.grade==='小学一年级' && ['林小满','李泽�
  }
  const hw=sample.home
  if(hw && !sample.reports.length && !hw.drill && !Object.keys(hw.answers||{}).length && hw.refs?.every(([b])=>b===2))sample.home=null
+}
+if(sample?.face===0 && (formerPrimary || formerEighth)){
+ sample.name=defaultStudent
  for(const task of [sample.home,...sample.reports.map(r=>r.pastHome)]){
   if(task)task.name=defaultStudent
  }
