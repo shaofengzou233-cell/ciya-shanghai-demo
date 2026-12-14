@@ -256,6 +256,13 @@ select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='ht
  .lesson .finish .row{justify-content:center}
  .reportBtns .row{gap:7px}.reportBtns .row button{padding-inline:10px}
 }
+.scoreEntry{padding:12px 0;border-top:1px solid var(--line)}
+.scoreEntry>b{display:block;margin-bottom:4px;overflow-wrap:anywhere}
+.gradeLine{display:flex;gap:10px;align-items:center;margin:4px 0}
+.gradeLine>span{font-size:14px;flex:0 0 35px}
+.gradeEdit{gap:6px;flex-wrap:wrap}
+.gradeEdit .small{padding-inline:10px}
+.gradeEdit .missed{background:#fcedea;color:#b34736}
 </style></head>
 <body><div id="app"></div>
 <dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -519,7 +526,7 @@ function testView(){
  const first=rows.filter(r=>r.first===2).length,passed=first+rows.filter(r=>r.retry===2).length
  if(!queue.length){
   const continueLabel=reviewRound?'继续上课':l.original?.ids.length>n?'继续带背':'继续问词'
-  return head+'<div class="panel quiz"><div class="finish"><h2>本轮 '+n+' 词已测完</h2><p>'+first+' 词一次答对，'+(passed-first)+' 词再测答对，'+(n-passed)+' 词还要练。</p><div class="row">'+btn('undoTest','撤销上一题','bare small')+btn('finish','下课并生成日报','outline')+btn('continueQuiz',continueLabel,'primary')+'</div></div></div>'
+  return head+'<div class="panel quiz"><div class="finish"><h2>本轮通过率 '+percent(passed,n)+'</h2><p>'+first+' 词一次答对，'+(passed-first)+' 词再测答对，'+(n-passed)+' 词还要练。</p><div class="row">'+btn('editGrades','核对与更正','bare small')+btn('finish','下课并生成日报','outline')+btn('continueQuiz',continueLabel,'primary')+'</div></div></div>'
  }
  const retry=count===n,group=queue.filter(i=>(rows[i].first!==null)===retry).slice(0,5)
  const label=retry?'错词再测':reviewRound?'课前复习':'课堂测验'
@@ -527,7 +534,26 @@ function testView(){
  return head+'<div class="heading pickhead"><div><h2>'+label+' · '+(retry?queue.length:n)+' 词</h2><p class="bookline">'+explanation+'</p></div><span class="muted">'+(retry?'还剩 '+queue.length+' 词':'已问 '+count+' / '+n)+'</span></div><div class="panel wordlist">'+group.map(i=>{
   const {b,j}=rows[i],[w,m]=books[b].list[j]
   return '<div class="judgeRow">'+btn('say:'+b+':'+j,ic('sound')+esc(w),'bare eng')+btn('verify:'+i,l.reveal===i?esc(m):'词义','bare gloss')+binary(i,w,null,false)+'</div>'
- }).join('')+'</div><div class="bottom panel">'+btn('undoTest',ic('undo')+'撤销','bare',l.events.length?'':'disabled')+btn('early','提前结束本轮','outline small',count?'':'disabled')+'</div>'
+ }).join('')+'</div><div class="bottom panel">'+btn('editGrades','核对与更正','bare',count?'':'disabled')+btn('early','提前结束本轮','outline small',count?'':'disabled')+'</div>'
+}
+
+function scoreEditor(){
+ const {rows,queue}=testState()
+ const graded=rows.filter(row=>row.first!==null).length
+ const pass=rows.filter(row=>row.first===2||row.retry===2).length
+ const controls=(action,index,grade,word,round)=>'<div class="row gradeEdit">'+
+ [0,2].map(g=>btn(action+':'+index+':'+g,g?'答对':'没答出',
+  'small '+(grade===g?(g?'soft':'missed'):'outline'),
+  'aria-label="'+esc(word+' '+round+(g?'答对':'没答出'))+'" aria-pressed="'+(grade===g)+'"')).join('')+
+ btn(action+':'+index+':-1','清除','bare small','aria-label="'+esc('清除 '+word+' '+round+'判定')+'"')+'</div>'
+ const list=rows.map((row,i)=>{
+  const word=books[row.b].list[row.j][0]
+  return '<div class="scoreEntry"><b>'+esc(word)+'</b>'+
+  (row.first===null?'<small>还没测</small>':'<div class="gradeLine"><span>首次</span>'+controls('amendFirst',i,row.first,word,'首次')+'</div>'+
+   (row.retry!==null?'<div class="gradeLine"><span>再测</span>'+controls('amendRetry',i,row.retry,word,'再测')+'</div>':row.first!==2?'<small>待再测</small>':''))+'</div>'
+ }).join('')
+ pop('核对与更正','<p>已测 '+graded+' 词 · 通过 '+pass+' 词 · '+percent(pass,graded)+'</p><div class="scoreEntries">'+list+'</div>'+
+ btn('close',queue.length?'返回测验 · 还有 '+queue.length+' 次回答':'完成核对','primary full'))
 }
 
 let previewMode=false,onlineFamily='',familyTasks=[],phoneMessage='',sending=Promise.resolve()
@@ -778,14 +804,39 @@ function lessonTools(){
 }
 function testRows(){
  const rows=l.items.map(([b,j])=>({b,j,first:null,retry:null,old:k.mem[b+'-'+j]?.last<today()})),queue=rows.map((_,i)=>i)
+ const recorded=[]
  for(const e of l.events){
   const pos=e.idx==null?0:queue.indexOf(e.idx)
   if(pos<0||!queue.length)continue
   const idx=queue.splice(pos,1)[0],r=rows[idx]
-  if(r.first===null){r.first=e.g;if(e.g!==2)queue.splice(e.idx==null?Math.min(2,queue.length):queue.length,0,idx)}
-  else r.retry=e.g
+  const retry=r.first!==null
+  const legacyOrder=e.idx==null||e.legacyOrder
+  recorded.push({idx,g:e.g,retry,legacyOrder})
+  if(retry)r.retry=e.g
+  else{
+   r.first=e.g
+   if(e.g!==2)queue.splice(legacyOrder?Math.min(2,queue.length):queue.length,0,idx)
+  }
  }
- return {rows,queue,cur:rows[queue[0]]}
+ return {rows,queue,recorded,cur:rows[queue[0]]}
+}
+function amendGrade(index,grade,retry){
+ const {recorded}=testState()
+ const target=recorded.find(event=>event.idx===index&&event.retry===retry)
+ if(!target||![-1,0,2].includes(grade))return
+ const clearRetry=!retry&&grade!==0
+ l.events=recorded.filter(event=>{
+  if(event===target)return grade!==-1
+  if(event.idx===index&&event.retry&&clearRetry)return false
+  return true
+ }).map(event=>({
+  idx:event.idx,g:event===target?grade:event.g,legacyOrder:event.legacyOrder
+ }))
+ l.reveal=null
+ const position=modal.scrollTop
+ draw()
+ scoreEditor()
+ modal.scrollTop=position
 }
 function prefs(){
  const active=l?.phase==='learn'||l?.phase==='pick'
@@ -820,6 +871,9 @@ function classAction(a,i,j,x){
    if(el&&el.getBoundingClientRect().bottom>bar.getBoundingClientRect().top)el.scrollIntoView({block:'center'})
   }break
  case 'start':toLearn();break
+ case 'editGrades':scoreEditor();break
+ case 'amendFirst':amendGrade(i,j,false);break
+ case 'amendRetry':amendGrade(i,j,true);break
  case 'verify':l.reveal=l.reveal===i?null:i;draw();break
  case 'grade':if(testState().queue.includes(i)){l.events.push({idx:i,g:j});l.reveal=null;draw()}break
  case 'reportMore':pop('日报操作',btn('copy','复制文字日报','outline full')+btn('print','打印日报','outline full'));break
@@ -1105,7 +1159,6 @@ function act(a,x,y){
  if(a==='filter')filter=x
  if(a==='batch'){if(l?.phase==='test')return ask('有未完成的测验','先接着完成当前测验，再开始另一轮抽查。','lesson','继续测验')
  quiz(due(k,filter).slice(0,10).map(m=>[m.b,m.j]),'复习',l);return go('lesson')}
- if(a==='undoTest'&&l.events.length){l.events.pop();l.reveal=null}
  if(a==='early')return pop('提前结束本轮','<p>保存已经问过的词，没问的词可以下次继续。</p>'+btn('continueQuiz','保存本轮，继续上课','primary full')+btn('finish','下课并生成日报','outline full'))
  if(a==='finish'){modal.close();return completeQuiz()}
  if(a==='print'){modal.close();return window.print()}
