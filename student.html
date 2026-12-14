@@ -199,6 +199,41 @@ select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='ht
 .glossary .detail,.glossary button,.unithead>div,.shelves section{min-width:0}
 .picker .row,.pickhead{flex-wrap:wrap}
 @media(max-width:860px){.glossary{grid-template-columns:1fr}.unitsearch{padding:14px 17px}.unitsearch .search{flex:1;min-width:192px}}
+
+/* Shared classroom controls */
+.judgeRow,.spread,.scoreFlex{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.judgeRow{padding:9px 22px;min-height:74px}
+.judgeRow+.judgeRow{border-top:1px solid var(--line)}
+.judgeRow.good{background:#f1faf5}.judgeRow.bad{background:#fff8f4}
+.judgeRow .eng{flex:1;min-width:0;font-size:24px;gap:15px}
+.judgeRow .gloss{font-size:15px;flex:0 0 28%;max-width:280px;white-space:normal;overflow-wrap:anywhere;color:#48655a}
+.binary{gap:10px}.judge{width:72px;min-height:48px}
+.judge.no{background:#fcedea;color:#b34736}.judge.yes{background:#e2f5eb;color:var(--green)}
+.judge.no.active{background:#b04632;color:white}.judge.yes.active{background:#087458;color:white}
+.judge svg{stroke-width:2.6}
+.pickhead{margin:14px 0 12px}.bottom{z-index:3}.addition .soft.small{flex:none;width:auto;color:var(--green);background:var(--soft);font-size:14px;padding:4px 10px}
+.addition{min-width:0;justify-content:space-between}
+.daily{padding:26px 32px;background:linear-gradient(115deg,#fff,#effaf3)}
+.daily .heading{margin:0 0 6px;flex-wrap:wrap}.daily h2{margin-top:4px}.daily select{font-size:15px}
+.scoreFlex{justify-content:flex-start;gap:7%;margin:24px 0 20px}
+.ring{width:166px;aspect-ratio:1;border-radius:50%;background:conic-gradient(#098567 var(--p),#dfece6 0);padding:11px;flex:none}
+.ring>div{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;background:#fff;height:100%;color:#326454;font-size:15px}
+.ring strong{font-size:35px;color:#06644c}
+.scoreBody{flex:1;max-width:580px}.scoreBody .track{height:10px;margin:8px 0;background:#daeae2}.spread{color:var(--dark)}
+.advice{background:#e1f4e9;padding:16px 20px;border-radius:15px;margin-bottom:15px}.advice p{color:#254a3e;margin:4px 0 0;overflow-wrap:anywhere}
+.reportBtns{margin:18px 0}.breakdown summary,.task summary{cursor:pointer;padding:16px 21px;color:var(--green);font-weight:600}.syncText{width:100%}
+@media(max-width:760px){
+.judgeRow{padding:9px 11px;gap:5px;min-height:65px}
+.judgeRow .eng{font-size:19px;gap:5px}.judgeRow .eng svg{width:17px}.judgeRow .gloss{font-size:14px;flex-basis:21%}
+.binary{gap:6px}.judge{width:45px;min-height:46px;padding:0}
+.daily{padding:18px 14px}.daily h2{font-size:18px}.scoreFlex{gap:12px}.ring{width:110px;padding:7px}.ring strong{font-size:22px}.ring>div{font-size:13px}.spread{gap:6px;flex-wrap:wrap;font-size:14px}
+.scoreBody h2{font-size:16px}.scoreBody p{font-size:13px}
+.reportBtns,.reportBtns .row,.homeResults .row,.libnav .row,.finish .row{flex-wrap:wrap}
+.bottom{bottom:calc(72px + env(safe-area-inset-bottom));padding:10px;gap:6px;font-size:14px;flex-wrap:wrap}.bottom .row{gap:6px}.bottom button{padding-inline:8px}
+.learnHead .row{gap:4px}.learnHead button{padding:0 7px}.lessonNav,.lessonNav .row{flex-wrap:wrap;gap:6px}.lessonNav button{padding-inline:8px}.prog{order:0;width:auto}
+.heroText p{max-width:78%}.heroText .row{flex-wrap:wrap}.hero .scene{opacity:.62}
+}
+@media print{.reportBtns,.homeResults,header,.report>.heading,.breakdown,#toast{display:none!important}.daily{break-inside:avoid}.daily,.daily *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head>
 <body><div id="app"></div>
 <dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -254,12 +289,129 @@ function notice(s){$('toast').innerText=s;$('toast').classList.add('appear');cle
 
 function readWord(word){if(!('speechSynthesis'in window))return notice('此设备没有可用的语音，请由老师领读');speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(word);u.lang='en-US';u.rate=.85;u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))notice('请检查设备英语语音包，或由老师领读')};speechSynthesis.speak(u)}
 
+let previewMode=false,onlineFamily='',familyTasks=[],phoneMessage='',sending=Promise.resolve()
+const bytes=new TextEncoder(),decoder=new TextDecoder()
+const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
+function b64(a){let s='';for(let i=0;i<a.length;i+=4096)s+=String.fromCharCode(...a.slice(i,i+4096));return btoa(s).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
+const un64=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+const pack=t=>b64(bytes.encode(JSON.stringify(t)))
+function publicTask(t){return {id:t.id,day:t.day,title:t.title,words:t.words,face:0,name:'我的复习',answers:{}}}
+async function aes(secret,data,open=false){
+ const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',bytes.encode('key'+secret)),'AES-GCM',false,['encrypt','decrypt'])
+ if(open){const a=un64(data);return JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12))))}
+ const iv=crypto.getRandomValues(new Uint8Array(12)),payload=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes.encode(JSON.stringify(data)))
+ return b64(new Uint8Array([...iv,...new Uint8Array(payload)]))
+}
+async function remote(family,fields){
+ const channel=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes.encode('channel'+family))),n=>n.toString(16).padStart(2,'0')).join('')
+ const endpoint=location.hostname==='shaofengzou233-cell.github.io'?'https://ciya-shanghai-english-7349.lush-frog-5888.chatgpt.site/api/classroom':'/api/classroom'
+ for(let n=0;n<3;n++){
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000)
+  try{
+   const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({channel,...fields}),signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'})
+   if(!r.ok)throw Error('offline')
+   const out=await r.json()
+   if(!out.error)return out
+   if(out.error!=='retry')throw Error(out.error)
+  }finally{clearTimeout(timer)}
+ }
+ throw Error('busy')
+}
+function mergeScore(task,score){
+ if(!score||!/^[0123_]+$/.test(score)||score.length!==task.words.length)return false
+ Array.from(score).forEach((v,i)=>{if(v!=='_')task.answers[i]={first:+('13'.includes(v)),last:+('12'.includes(v))}})
+ return true
+}
+function copyText(text,msg){
+ const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.top='0'
+ const parent=$('modal')?.open?$('modal'):document.body;parent.append(t);t.select()
+ let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove()
+ if(ok){if($('modal')?.open&&$('familyLink')){$('familyLink').select();$('modal').querySelector('[data-do="copyLink"]').textContent='已复制'}else notice(msg);return}
+ if($('familyLink')){$('familyLink').select();return}
+ pop('长按复制','<textarea style="width:100%" rows="9" readonly>'+esc(text)+'</textarea>')
+}
+function syncLabel(){
+ const e=document.querySelector('[data-sync]');if(e)e.textContent=k.home?.synced?'复习单已同步 · 家庭自评与课堂成绩分开记录。':k.busy?'正在同步复习单…':'未连接到复习服务，可使用离线链接。'
+}
+async function publishHome(p){
+ if(!p.family||!p.home||!p.owner||p.busy||location.protocol==='file:')return
+ const task=p.home;p.busy=true;syncLabel()
+ try{
+  const list=allTasks(p).filter(t=>t.day&&t.id.length===64).slice(0,60).map(publicTask)
+  while(list.length>1&&pack(list).length>115000)list.pop()
+  const content=await aes(p.family,list)
+  await remote(p.family,{op:'publish',owner:p.owner,id:task.id,count:task.words.length,content})
+  task.synced=true
+ }catch{}finally{
+  p.busy=false;save();syncLabel()
+  if(p===k&&$('modal').open&&$('familyLink'))shareDialog()
+  if(p.home!==task)publishHome(p)
+ }
+}
+async function pull(p){
+ if(!p?.family||!p.home||location.protocol==='file:')return
+ if(!p.home.synced)return publishHome(p)
+ try{
+  const {answers}=await remote(p.family,{op:'read'})
+  let change=false
+  for(const task of allTasks(p)){
+   const before=JSON.stringify(task.answers)
+   if(answers[task.id])mergeScore(task,answers[task.id])
+   if(before!==JSON.stringify(task.answers))change=true
+  }
+  if(change){save();if(k===p&&!modal.open&&['home','report'].includes(page)&&!$('q')?.value)draw()}
+ }catch{}
+}
+function pushAnswer(){
+ if(!onlineFamily||!mobile)return
+ const task=mobile,key=onlineFamily,score=resultCode().split('.')[2]
+ phoneMessage='正在回传…'
+ task.pending=true;phoneSave()
+ sending=sending.then(async()=>{
+ try{
+  await remote(key,{op:'answer',id:task.id,score})
+  if(task===mobile&&score===resultCode().split('.')[2]){phoneMessage='复习结果已发给老师';task.pending=false;phoneSave()}
+ }catch{if(task===mobile)phoneMessage='已保存在手机，联网后重试'}
+ if(task===mobile&&!drill)phoneRender()
+ })
+}
+function selectMobile(i){
+ let task=familyTasks[i];phoneMessage=onlineFamily?'完成后自动回传':''
+ phoneInit(task);if(mobile.pending)pushAnswer()
+}
+async function openStudent(sample){
+ const hash=location.hash.slice(1)
+ if(!hash)return phoneInit(sample)
+ try{
+  if(hash.startsWith('t=')){
+   const t=JSON.parse(decoder.decode(un64(hash.slice(2))))
+   if(!/^[a-z0-9]{1,64}$/.test(t.id)||!Array.isArray(t.words)||!t.words.length)throw Error()
+   return phoneInit(publicTask(t))
+  }
+  const [secret,id]=hash.slice(2).split('.')
+  if(!hash.startsWith('f=')||!/^[a-f0-9]{64}$/.test(secret))throw Error()
+  $('app').innerHTML='<div class="empty">正在读取你的复习单…</div>'
+  onlineFamily=secret
+  let data
+  try{
+   const {content,answers}=await remote(secret,{op:'read'})
+   data=await aes(secret,content,true)
+   for(const t of data)mergeScore(t,answers[t.id])
+   try{localStorage.setItem('yf.list.'+secret,JSON.stringify(data))}catch{}
+  }catch{data=JSON.parse(localStorage.getItem('yf.list.'+secret)||'[]')}
+  familyTasks=data
+  if(!data.length)throw Error()
+  const pos=data.findIndex(t=>t.id===id)
+  selectMobile(pos<0?0:pos)
+ }catch{$('app').innerHTML='<div class="empty">暂时无法打开这份复习单。请检查网络或向老师索取新链接。<br><button class="outline" data-do="retryLoad">重新加载</button></div>'}
+}
+
 function dayKey(){return new Date().toLocaleDateString('sv-SE')}
 let mobile,tab='today',drill=null,seen=false
-function phoneSave(){try{localStorage.setItem('ciya.home.'+mobile.id,JSON.stringify(mobile))}catch{if(typeof notice==='function')notice('此浏览器无法保存进度')}}
+function phoneSave(){if(previewMode)return;try{localStorage.setItem('ciya.home.'+mobile.id,JSON.stringify(mobile))}catch{if(typeof notice==='function')notice('此浏览器无法保存进度')}}
 function phoneInit(task){
  mobile=task
- try{let stored=JSON.parse(localStorage.getItem('ciya.home.'+task.id));if(stored&&stored.id===task.id)mobile={...stored,name:task.name}}catch{}
+ if(!previewMode)try{let stored=JSON.parse(localStorage.getItem('ciya.home.'+task.id));if(stored&&stored.id===task.id)mobile={...stored,name:task.name,answers:stored.pending?stored.answers:{...stored.answers,...task.answers}}}catch{}
  tab='today';drill=mobile.drill||null;seen=false;phoneRender()
 }
 function mobileSummary(){
@@ -267,7 +419,7 @@ function mobileSummary(){
  return '已复习 '+entries.length+' / '+mobile.words.length+' 词，首次记得 '+entries.filter(a=>a.first===1).length+' 词'
 }
 function resultCode(){
- return 'CY1.'+mobile.id+'.'+mobile.words.map((w,i)=>{const a=mobile.answers[i];return !a?'_':a.first?1:a.last?2:0}).join('')
+ return 'CY1.'+mobile.id+'.'+mobile.words.map((w,i)=>{const a=mobile.answers[i];return !a?'_':a.first?(a.last?1:3):a.last?2:0}).join('')
 }
 function mobileList(ids){
  return ids.map(i=>{let w=mobile.words[i],a=mobile.answers[i];return '<div class="phoneWord">'+btn('mSay:'+i,ic('sound',17)+esc(w[0]),'bare')+detail(esc(w[1]),a?(a.last?a.first?'记得':'再练已记得':'再练练'):'未复习')+'</div>'}).join('')
@@ -275,7 +427,8 @@ function mobileList(ids){
 function phoneRender(){
  let {words,answers}=mobile,ids=words.map((_,i)=>i),n=Object.keys(answers).length,weak=ids.filter(i=>answers[i]?.last===0),first=ids.filter(i=>answers[i]?.first===1).length
  const title='<div class="phoneHead">'+avatar(mobile.face,39)+detail(esc(mobile.name),'云帆扬 · 学生端')+(typeof standalone==='undefined'?btn('leavePhone','返回教师端','outline small'):logo)+'</div>'
- let html=title
+ let html=title+(previewMode?'<small>预览模式 · 不计入学习记录</small>':mobile.id==='sh9a01demo'?'<small>示例练习 · 个人任务请使用老师发的链接</small>':onlineFamily?'<small>'+esc(phoneMessage)+'</small>'+(mobile.pending&&!drill?btn('mRetry','重试回传','bare small'):''):'<small>离线练习 · 完成后请把回执发给老师</small>')
+ if(familyTasks.length>1&&!drill)html+='<details class="task panel"><summary>切换复习单 · '+familyTasks.length+' 份</summary>'+familyTasks.map((t,i)=>btn('mTask:'+i,esc(t.title)+(t.id===mobile.id?' · 当前':''),'bare full')).join('')+'</details>'
  if(drill){
    let i=drill.ids[drill.pos],[w,m,p]=words[i]
    html+='<div class="heading"><button class="bare small" data-do="mPause">'+ic('prev')+'稍后再练</button><b>'+(drill.pos+1)+' / '+drill.ids.length+'</b></div><div class="track"><div style="width:'+100*(drill.pos+1)/drill.ids.length+'%"></div></div><div class="question panel phoneCard"><span class="muted">想一想，这个词是什么意思？</span><h1>'+esc(w)+'</h1>'+btn('mSay:'+i,ic('sound',22)+(p?' /'+esc(p)+'/':' 听发音'),'soft')+'<div class="answer">'+(seen?'<strong>'+esc(m)+'</strong>':'<span class="muted">先说出答案，再翻开看看</span>')+'</div></div><div class="phoneActions">'+(seen?btn('mScore:0',ic('undo')+'再练练','chosen g1')+btn('mScore:1',ic('check')+'记得','primary'):btn('mReveal',ic('eye')+'查看答案','primary'))+'</div>'
@@ -286,7 +439,7 @@ function phoneRender(){
  html+='<h1>我的重点词</h1><p>选过“再练练”的词会留在这里。</p>'+(weak.length?'<div class="panel mobileList">'+mobileList(weak)+'</div>'+btn('mWeak','再练这 '+weak.length+' 词'+ic('arrow'),'primary full'):'<div class="panel empty">暂时没有要再练的词</div>'+btn('mTab:today','回到今日复习','soft full'))
  }else{
  html+='<h1>复习记录</h1><p>本次任务 · 自评</p><div class="metrics panel">'+big(n,'已复习')+big(first,'首次记得')+big(weak.length,'再练练')+'</div>'+
- (n?(typeof standalone!=='undefined'?'<div class="task panel"><b>给老师的复习回执</b><p>复制回执，交给老师导入课堂。</p><input readonly id="receipt" value="'+esc(resultCode())+'" aria-label="回执码">'+btn('mCopy','复制回执','soft full')+'</div>':'<p>复习记录已在本机教师端显示。</p>'):'')+
+ (n&&!previewMode&&mobile.id!=='sh9a01demo'&&!onlineFamily?(typeof standalone!=='undefined'?'<div class="task panel"><b>给老师的复习回执</b><p>复制回执，交给老师导入课堂。</p><input readonly id="receipt" value="'+esc(resultCode())+'" aria-label="回执码">'+btn('mCopy','复制回执','soft full')+'</div>':'<p>预览不记分。</p>'):'')+
  '<div class="panel mobileList">'+mobileList(ids)+'</div>'+btn('mAll','全部再练一轮','soft full')
  }
  html+='<div class="mobileNav">'+['today','weak','record'].map((a,i)=>btn('mTab:'+a,ic(['home','star','chart'][i],21)+['今日','重点词','记录'][i],tab===a?'selected':'')).join('')+'</div>'
@@ -294,6 +447,9 @@ function phoneRender(){
  $('app').innerHTML='<div class="phoneWrap"><div class="mobile">'+html+'</div></div>'
 }
 function mobileAction(a,id){
+ if(a==='retryLoad')return location.reload()
+ if(a==='mTask')return selectMobile(+id)
+ if(a==='mRetry')return pushAnswer()
  let ids=mobile.words.map((_,i)=>i)
  if(a==='mSay')return readWord(mobile.words[id][0])
  if(a==='mTab')tab=id
@@ -312,12 +468,14 @@ function mobileAction(a,id){
  }
  if(a==='mCopy'){const t=$('receipt');t.select();try{if(!document.execCommand('copy'))throw Error();notice('回执已复制')}catch{notice('已选中回执，长按复制')};return}
  mobile.drill=drill;phoneSave()
- if(typeof standalone==='undefined'){k.home=mobile;save()}
+ if(a==='mScore')pushAnswer()
  phoneRender();window.scrollTo(0,0)
 }
 
+window.addEventListener('online',()=>{if(onlineFamily&&mobile?.pending)pushAnswer()})
+
 const standalone=true
 document.addEventListener('click',e=>{let b=e.target.closest('[data-do]');if(b&&!b.disabled)mobileAction(...b.dataset.do.split(':'))})
-phoneInit({"name":"李泽浩","face":0,"title":"九年级上册 · Unit 1 · Teenage life","id":"sh9a01demo","words":[["teenage","青少年时期的",""],["peer","同龄人",""],["pressure","压力",""],["stress","精神压力",""],["emotion","情感，情绪",""],["emotional","情绪上的",""],["behavioural","行为方面的",""],["lonely","孤单的",""],["nervous","紧张的",""],["appearance","外貌，出现",""]],"answers":{}})
+openStudent({"name":"李泽浩","face":0,"title":"九年级上册 · Unit 1 · Teenage life","id":"sh9a01demo","words":[["teenage","青少年时期的",""],["peer","同龄人",""],["pressure","压力",""],["stress","精神压力",""],["emotion","情感，情绪",""],["emotional","情绪上的",""],["behavioural","行为方面的",""],["lonely","孤单的",""],["nervous","紧张的",""],["appearance","外貌，出现",""]],"answers":{}})
 
 </script></body></html>
