@@ -479,7 +479,7 @@ function seq(){let a=[];groupWords().forEach((j,i)=>{a.push(i);if(i)a.push(...Ar
 function learnView(){
  const words=groupWords(), n=lessonGroupCount()
  const nextGroup=l.group+1<n
- const advance=nextGroup?btn('next','下一组','primary'):btn('toTest','开始测验 '+l.ids.length+' 词','primary')
+ const advance=nextGroup?btn('next','下一组','primary'):btn('toTest','开始测验','primary')
  const guide=l.guide&&l.step+1<seq().length?btn('guideNext','引导下一词','bare small'):''
  const currentMode=l.mode===1?'专注强化':l.mode===2?'听力强化':''
  return stepHead(1)+'<div class="heading learnHead"><div><h2>一起读 · 第 '+(l.group+1)+' / '+n+' 组</h2><p class="bookline">'+(currentMode?currentMode+' · ':'')+'点单词听发音，可以反复点读。</p></div><div class="row">'+btn('revealAll',ic(l.all?'hide':'eye',18)+(l.all?'遮住词义':'显示词义'),'bare small')+btn('lessonTools','更多','outline small')+'</div></div>'+
