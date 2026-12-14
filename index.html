@@ -457,7 +457,7 @@ function header(){
 }
 function selector(){return btn('switch',avatar(k.face,34)+esc(k.name)+ic('down',16),'selectKid')}
 function home(){
- let d=new Date(),book=books[k.b],task=l?'继续上课':'开始上课'
+ let d=new Date(),book=books[k.b],task=l?.phase==='test'?'查看上次测验':l?'继续上课':'开始上课'
  return '<div class="hero panel">'+scene()+'<div class="heroText"><div class="eyebrow"><span class="dot"></span>'+(l?'上次课堂':'当前学员')+'<i></i>'+esc(k.grade)+'</div><h1>'+esc(k.name)+'<span>的课堂</span></h1><p>'+esc(book.name)+ '<em>/</em><span class="heroUnit">'+esc(book.unit)+'</span><br>'+resumeText(k)+'</p><div class="row">'+btn('begin',ic('play',18)+task,'primary')+(pendingReport()?btn('closeClass','下课并生成日报','outline small'):'')+'</div></div></div>'+
  '<div class="heading homeHead"><div><h2>我的学员 <span class="counter">'+db.kids.length+'</span></h2></div><div class="row"><label class="search">'+ic('search')+'<input id="q" placeholder="搜索学员" aria-label="搜索学员"></label>'+btn('new',ic('plus')+'添加学员','primary')+'</div></div><div class="panel gridList"><div class="student labels"><span>学员 / 年级</span><span>当前词书</span><span>今日待复习</span><span>最近学习</span><span>课堂</span></div><div id="kids">'+studentRows('')+'</div></div><div class="foot"><span>云帆扬示范校区 · '+(d.getMonth()+1)+' 月 '+d.getDate()+' 日</span><span>上海版试用 · '+(localOK?'学员档案仅存本机':'本次会话有效')+'</span></div>'
 }
@@ -489,7 +489,10 @@ function review(){
 function resumeText(p){
  const a=p.lesson,rec=recommend(p).length
  if(a?.phase==='learn')return '上次带到第 '+(a.group+1)+' 组 · 本课 '+a.ids.length+' 词'
- if(a?.phase==='test')return '接着完成上次'+(a.kind==='复习'?'抽查':'测验')
+ if(a?.phase==='test'){
+  const retryCount=p===k?awaitingRetry():0
+  return retryCount?'首次测验已完成 · '+retryCount+' 词待再测':'接着完成上次'+(a.kind==='复习'?'抽查':'测验')
+ }
  const done=books[p.b].list.filter((_,i)=>p.mem[p.b+'-'+i]||p.screen?.[p.b+'-'+i]||a?.marks[i]!==undefined).length
  return (rec?'先抽查 '+rec+' 词 · ':'')+(done?'本单元已问 '+done+' / '+books[p.b].list.length:'本单元 '+books[p.b].list.length+' 词')
 }
@@ -524,11 +527,22 @@ function testView(){
  const reviewRound=l.kind==='复习'
  const head=stepHead(2,reviewRound?'课前复习':null)
  const first=rows.filter(r=>r.first===2).length,passed=first+rows.filter(r=>r.retry===2).length
- if(!queue.length){
-  const continueLabel=reviewRound?'继续上课':l.original?.ids.length>n?'继续带背':'继续问词'
-  return head+'<div class="panel quiz"><div class="finish"><h2>本轮通过率 '+percent(passed,n)+'</h2><p>'+first+' 词一次答对，'+(passed-first)+' 词再测答对，'+(n-passed)+' 词还要练。</p><div class="row">'+btn('editGrades','核对与更正','bare small')+btn('finish','下课并生成日报','outline')+btn('continueQuiz',continueLabel,'primary')+'</div></div></div>'
+ const retry=count===n&&queue.length>0
+ if(retry&&activeRetryLesson!==l&&!l.deferRetry){
+  const countLabel=queue.length+' 词'
+  return head+'<div class="panel quiz"><div class="finish"><h2>首次测验已完成</h2><p>共问 '+n+' 词，一次答对 '+first+' 词。还有 '+countLabel+' 可以再问一遍。</p><div class="row">'+
+   btn('editGrades','核对与更正','bare small')+
+   btn('deferRetry','先看本轮结果','outline')+
+   btn('startRetry','开始再测 '+countLabel,'primary')+'</div></div></div>'
  }
- const retry=count===n,group=queue.filter(i=>(rows[i].first!==null)===retry).slice(0,5)
+ if(!queue.length||(retry&&l.deferRetry)){
+  const continueLabel=reviewRound?'继续上课':l.original?.ids.length>n?'继续带背':'继续问词'
+  const retryOption=retry?btn('startRetry','再测 '+queue.length+' 词','outline small'):''
+  return head+'<div class="panel quiz"><div class="finish"><h2>本轮通过率 '+percent(passed,n)+'</h2><p>'+first+' 词一次答对，'+(passed-first)+' 词再测答对，'+(n-passed)+' 词还要练。</p><div class="row">'+
+   btn('editGrades','核对与更正','bare small')+retryOption+
+   btn('finish','下课并生成日报','outline')+btn('continueQuiz',continueLabel,'primary')+'</div></div></div>'
+ }
+ const group=queue.filter(i=>(rows[i].first!==null)===retry).slice(0,5)
  const label=retry?'错词再测':reviewRound?'课前复习':'课堂测验'
  const explanation=retry?'把刚才没答出的词再问一次。':reviewRound?'抽查今天需要复习的词。':'测已带背的词，孩子看英文说中文。'
  return head+'<div class="heading pickhead"><div><h2>'+label+' · '+(retry?queue.length:n)+' 词</h2><p class="bookline">'+explanation+'</p></div><span class="muted">'+(retry?'还剩 '+queue.length+' 词':'已问 '+count+' / '+n)+'</span></div><div class="panel wordlist">'+group.map(i=>{
@@ -676,6 +690,7 @@ async function openStudent(sample){
 
 // Keep oral screening separate from graded recall and keep a separate draft per unit.
 const refKey=([b,j])=>b+'-'+j
+let activeRetryLesson=null
 function picked(b=k.b){
  const p=k.drafts?.[b]
  if(p)return structuredClone(p)
@@ -820,7 +835,13 @@ function testRows(){
  }
  return {rows,queue,recorded,cur:rows[queue[0]]}
 }
+function awaitingRetry(){
+ if(l?.phase!=='test')return 0
+ const {rows,queue}=testState()
+ return rows.every(row=>row.first!==null)?queue.length:0
+}
 function amendGrade(index,grade,retry){
+ const wasWaiting=awaitingRetry()
  const {recorded}=testState()
  const target=recorded.find(event=>event.idx===index&&event.retry===retry)
  if(!target||![-1,0,2].includes(grade))return
@@ -833,6 +854,7 @@ function amendGrade(index,grade,retry){
   idx:event.idx,g:event===target?grade:event.g,legacyOrder:event.legacyOrder
  }))
  l.reveal=null
+ if(!wasWaiting||!awaitingRetry()){activeRetryLesson=null;l.deferRetry=false}
  const position=modal.scrollTop
  draw()
  scoreEditor()
@@ -871,11 +893,20 @@ function classAction(a,i,j,x){
    if(el&&el.getBoundingClientRect().bottom>bar.getBoundingClientRect().top)el.scrollIntoView({block:'center'})
   }break
  case 'start':toLearn();break
+ case 'startRetry':
+  if(!awaitingRetry())break
+  l.deferRetry=false;activeRetryLesson=l;go('lesson');break
+ case 'deferRetry':
+  if(!awaitingRetry())break
+  l.deferRetry=true;go('lesson');break
  case 'editGrades':scoreEditor();break
  case 'amendFirst':amendGrade(i,j,false);break
  case 'amendRetry':amendGrade(i,j,true);break
  case 'verify':l.reveal=l.reveal===i?null:i;draw();break
- case 'grade':if(testState().queue.includes(i)){l.events.push({idx:i,g:j});l.reveal=null;draw()}break
+ case 'grade':
+  if(awaitingRetry()&&activeRetryLesson!==l)break
+  if(testState().queue.includes(i)){l.events.push({idx:i,g:j});l.reveal=null;draw()}
+  break
  case 'reportMore':pop('日报操作',btn('copy','复制文字日报','outline full')+btn('print','打印日报','outline full'));break
  case 'copy':copyText(reportText(),'家长日报已复制');break
  case 'card':parentCard();break
@@ -1116,7 +1147,7 @@ function act(a,x,y){
  if(page==='phone')return mobileAction(a,x)
  if(a==='lesson'&&page==='home'){modal.close();return begin()}
  if(keys.includes(a)){modal.close();return go(a)}
- if(a==='pause')return go('home')
+ if(a==='pause'){activeRetryLesson=null;return go('home')}
  if(a==='mainMenu')return pop('更多',btn('books','教材与词库','outline full')+btn('report','家长日报','outline full')+btn('review','复习记录','outline full')+btn('phone','学生端预览','outline full')+btn('account','课堂与账号设置','bare full'))
  if(a==='account')return pop('陈老师 · 云帆扬示范校区','<p>线下一对一 · 本机教师原型</p><p>上海教材词库与示例学员。切换学员会保留未上完的课堂，档案保存在此浏览器。结课后同步加密复习单和自评。请勿录入真实个人资料。</p>'+btn('preferences','课堂设置','outline full')+btn('switch','切换学员','soft full')+btn('reset','恢复示例数据','outline full'))
  if(a==='reset')return ask('恢复示例数据？','本机原型中新增的学员、词表和练习记录将清除。','resetYes','确认恢复')
