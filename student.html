@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f8f4">
-<title>词芽课堂 · 课后复习</title>
+<title>云帆扬 · 课后复习</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--bg:#f6f8f5;--ink:#19362e;--muted:#647a73;--green:#09765c;--dark:#075942;--line:#e0e9e3;--soft:#e5f5ec;--orange:#995311;--amber:#fff1d9;--pad:clamp(16px,3vw,40px)}
 body{margin:0;font:15px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
@@ -259,7 +259,7 @@ let mobile,tab='today',drill=null,seen=false
 function phoneSave(){try{localStorage.setItem('ciya.home.'+mobile.id,JSON.stringify(mobile))}catch{if(typeof notice==='function')notice('此浏览器无法保存进度')}}
 function phoneInit(task){
  mobile=task
- try{let stored=JSON.parse(localStorage.getItem('ciya.home.'+task.id));if(stored&&stored.id===task.id)mobile=stored}catch{}
+ try{let stored=JSON.parse(localStorage.getItem('ciya.home.'+task.id));if(stored&&stored.id===task.id)mobile={...stored,name:task.name}}catch{}
  tab='today';drill=mobile.drill||null;seen=false;phoneRender()
 }
 function mobileSummary(){
@@ -274,7 +274,7 @@ function mobileList(ids){
 }
 function phoneRender(){
  let {words,answers}=mobile,ids=words.map((_,i)=>i),n=Object.keys(answers).length,weak=ids.filter(i=>answers[i]?.last===0),first=ids.filter(i=>answers[i]?.first===1).length
- const title='<div class="phoneHead">'+avatar(mobile.face,39)+detail(esc(mobile.name),'词芽课堂 · 学生端')+(typeof standalone==='undefined'?btn('leavePhone','返回教师端','outline small'):logo)+'</div>'
+ const title='<div class="phoneHead">'+avatar(mobile.face,39)+detail(esc(mobile.name),'云帆扬 · 学生端')+(typeof standalone==='undefined'?btn('leavePhone','返回教师端','outline small'):logo)+'</div>'
  let html=title
  if(drill){
    let i=drill.ids[drill.pos],[w,m,p]=words[i]
@@ -318,6 +318,6 @@ function mobileAction(a,id){
 
 const standalone=true
 document.addEventListener('click',e=>{let b=e.target.closest('[data-do]');if(b&&!b.disabled)mobileAction(...b.dataset.do.split(':'))})
-phoneInit({"name":"林小满","face":0,"title":"一年级上册 · My schoolbag","id":"sh1a03de","words":[["schoolbag","书包",""],["book","书",""],["pencil case","铅笔盒",""],["pencil","铅笔",""],["eraser","橡皮",""],["ruler","尺子",""],["my","我的",""],["pack","收拾，装好",""]],"answers":{}})
+phoneInit({"name":"李泽浩","face":0,"title":"一年级上册 · My schoolbag","id":"sh1a03de","words":[["schoolbag","书包",""],["book","书",""],["pencil case","铅笔盒",""],["pencil","铅笔",""],["eraser","橡皮",""],["ruler","尺子",""],["my","我的",""],["pack","收拾，装好",""]],"answers":{}})
 
 </script></body></html>
