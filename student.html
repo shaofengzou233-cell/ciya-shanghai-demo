@@ -269,6 +269,19 @@ select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='ht
  .groupNavigation button{min-width:90px}
  .lessonNav .groupNavigation{gap:8px}
 }
+
+.gradedCell{width:154px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gradedCell span{font-size:14px;font-weight:650;color:#267364}
+.judgeRow.bad .gradedCell span{color:#a33f32}
+.quizActions{justify-content:space-between}
+@media(max-width:760px){
+ .gradedCell{width:96px;gap:3px}
+ .gradedCell span{font-size:13px;white-space:nowrap}
+ .gradedCell button{padding-inline:6px}
+}
+@media(max-width:700px){
+ .quizActions .bare,.classBottom .bare{display:inline-flex}
+}
 </style></head>
 <body><div id="app"></div>
 <dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -357,20 +370,26 @@ function mergeScore(task,score){
  Array.from(score).forEach((v,i)=>{if(v!=='_')task.answers[i]={first:+('13'.includes(v)),last:+('12'.includes(v))}})
  return true
 }
-function copyText(text,msg){
- const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.top='0'
- const parent=$('modal')?.open?$('modal'):document.body;parent.append(t);t.select()
- let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove()
- if(ok){if($('modal')?.open&&$('familyLink')){$('familyLink').select();$('modal').querySelector('[data-do="copyLink"]').textContent='已复制'}else notice(msg);return}
- if($('familyLink')){$('familyLink').select();return}
- pop('长按复制','<textarea style="width:100%" rows="9" readonly>'+esc(text)+'</textarea>')
+function writeClipboard(text){
+ const node=document.createElement('textarea')
+ node.value=text
+ node.style.position='fixed'
+ node.style.top='0'
+ const parent=$('modal')?.open?$('modal'):document.body
+ parent.append(node)
+ node.select()
+ let copied=false
+ try{copied=document.execCommand('copy')}catch{}
+ node.remove()
+ return copied
 }
-function syncLabel(){
- const e=document.querySelector('[data-sync]');if(e)e.textContent=k.home?.synced?'复习单已同步 · 家庭自评与课堂成绩分开记录。':k.busy?'正在同步复习单…':'未连接到复习服务，可使用离线链接。'
+function copyText(text,msg){
+ if(writeClipboard(text)){notice(msg);return}
+ pop('长按复制','<textarea style="width:100%" rows="9" readonly>'+esc(text)+'</textarea>')
 }
 async function publishHome(p){
  if(!p.family||!p.home||!p.owner||p.busy||location.protocol==='file:')return
- const task=p.home;p.busy=true;syncLabel()
+ const task=p.home;p.busy=true
  try{
   const list=allTasks(p).filter(t=>t.day&&t.id.length===64).slice(0,60).map(publicTask)
   while(list.length>1&&pack(list).length>115000)list.pop()
@@ -378,8 +397,7 @@ async function publishHome(p){
   await remote(p.family,{op:'publish',owner:p.owner,id:task.id,count:task.words.length,content})
   task.synced=true
  }catch{}finally{
-  p.busy=false;save();syncLabel()
-  if(p===k&&$('modal').open&&$('familyLink'))shareDialog()
+  p.busy=false;save()
   if(p.home!==task)publishHome(p)
  }
 }
@@ -462,15 +480,18 @@ function mobileList(ids){
 }
 function phoneRender(){
  let {words,answers}=mobile,ids=words.map((_,i)=>i),n=Object.keys(answers).length,weak=ids.filter(i=>answers[i]?.last===0),first=ids.filter(i=>answers[i]?.first===1).length
+ const lessonDay=dayKey()
+ const reviewTitle=task=>Number.isInteger(task.day)?
+  (new Date(task.day*86400000).toISOString().slice(0,10)===lessonDay?'今天的课后复习':new Date(task.day*86400000).toLocaleDateString('zh-CN',{timeZone:'UTC',month:'long',day:'numeric'})+'课后复习'):task.title
  const title='<div class="phoneHead">'+avatar(mobile.face,39)+detail(esc(mobile.name),'云帆扬 · 学生端')+(typeof standalone==='undefined'?btn('leavePhone','返回教师端','outline small'):logo)+'</div>'
- let html=title+(previewMode?'<small>预览模式 · 不计入学习记录</small>':mobile.id==='sh9a01demo'?'<small>示例练习 · 个人任务请使用老师发的链接</small>':onlineFamily?'<small>'+esc(phoneMessage)+'</small>'+(mobile.pending&&!drill?btn('mRetry','重试回传','bare small'):''):'<small>离线练习 · 练完把结果链接发给老师</small>')
- if(familyTasks.length>1&&!drill)html+='<details class="task panel"><summary>切换复习单 · '+familyTasks.length+' 份</summary>'+familyTasks.map((t,i)=>btn('mTask:'+i,esc(t.title)+(t.id===mobile.id?' · 当前':''),'bare full')).join('')+'</details>'
+ let html=title+(previewMode?'<small>预览模式 · 不计入学习记录</small>':mobile.id==='sh9a01demo'?'<small>示例练习 · 个人任务请使用老师发的链接</small>':onlineFamily?'<small>'+esc(phoneMessage)+'</small>'+(mobile.pending&&!drill?btn('mRetry','重试回传','bare small'):''):'<small>练完把结果发给老师</small>')
+ if(familyTasks.length>1&&!drill)html+='<details class="task panel"><summary>切换复习单 · '+familyTasks.length+' 份</summary>'+familyTasks.map((t,i)=>btn('mTask:'+i,esc(reviewTitle(t))+' · '+t.words.length+' 词'+(i===0?' · 最新':'')+(t.id===mobile.id?' · 当前':''),'bare full')).join('')+'</details>'
  if(drill){
    let i=drill.ids[drill.pos],[w,m,p]=words[i]
    html+='<div class="heading"><button class="bare small" data-do="mPause">'+ic('prev')+'稍后再练</button><b>'+(drill.pos+1)+' / '+drill.ids.length+'</b></div><div class="track"><div style="width:'+100*(drill.pos+1)/drill.ids.length+'%"></div></div><div class="question panel phoneCard"><span class="muted">想一想，这个词是什么意思？</span><h1>'+esc(w)+'</h1>'+btn('mSay:'+i,ic('sound',22)+(p?' /'+esc(p)+'/':' 听发音'),'soft')+'<div class="answer">'+(seen?'<strong>'+esc(m)+'</strong>':'<span class="muted">先说出答案，再翻开看看</span>')+'</div></div><div class="phoneActions">'+(seen?btn('mScore:0',ic('undo')+'再练练','chosen g1')+btn('mScore:1',ic('check')+'记得','primary'):btn('mReveal',ic('eye')+'查看答案','primary'))+'</div>'
  }else{
  if(tab==='today'){
- html+='<div class="phoneHero">'+scene()+'<div><h1>'+(words.length&&n===words.length?'今天练完啦！':'今日复习')+'</h1><strong>'+n+' <span>/ '+words.length+' 词</span></strong></div></div><div class="heading"><h2>这次练习</h2><span class="muted">约 '+Math.max(1,Math.ceil((words.length-n)*.3))+' 分钟</span></div><div class="panel task"><b>'+esc(mobile.title)+'</b><p>'+(n===words.length?(weak.length?'还有 '+weak.length+' 个词想再练练。':'今天的复习已完成，看看自己的记录吧。'):'看英文，回忆中文意思。可以随时停下。')+'</p><div class="track"><div style="width:'+100*n/words.length+'%"></div></div>'+btn(n<words.length?'mStart':weak.length?'mWeak':'mTab:record',(n<words.length?n?'继续复习':'开始复习':weak.length?'再练重点词':'查看复习记录')+ic('arrow'),'primary full')+'</div>'
+ html+='<div class="phoneHero">'+scene()+'<div><h1>'+(words.length&&n===words.length?'今天练完啦！':'今日复习')+'</h1><strong>'+n+' <span>/ '+words.length+' 词</span></strong></div></div><div class="heading"><h2>这次练习</h2><span class="muted">约 '+Math.max(1,Math.ceil((words.length-n)*.3))+' 分钟</span></div><div class="panel task"><b>'+esc(reviewTitle(mobile))+'</b><p>'+(n===words.length?(weak.length?'还有 '+weak.length+' 个词想再练练。':'今天的复习已完成，看看自己的记录吧。'):'看英文，回忆中文意思。可以随时停下。')+'</p><div class="track"><div style="width:'+100*n/words.length+'%"></div></div>'+btn(n<words.length?'mStart':weak.length?'mWeak':'mTab:record',(n<words.length?n?'继续复习':'开始复习':weak.length?'再练重点词':'查看复习记录')+ic('arrow'),'primary full')+'</div>'
  }else if(tab==='weak'){
  html+='<h1>我的重点词</h1><p>选过“再练练”的词会留在这里。</p>'+(weak.length?'<div class="panel mobileList">'+mobileList(weak)+'</div>'+btn('mWeak','再练这 '+weak.length+' 词'+ic('arrow'),'primary full'):'<div class="panel empty">暂时没有要再练的词</div>'+btn('mTab:today','回到今日复习','soft full'))
  }else{
@@ -512,7 +533,7 @@ window.addEventListener('online',()=>{if(onlineFamily&&mobile?.pending)pushAnswe
 
 function returnLink(){
  const url=location.protocol==='file:'?'https://shaofengzou233-cell.github.io/ciya-shanghai-demo/':new URL('./',location.href).href
- return url+'?v=home8#r='+resultCode()
+ return url+'?v=home9#r='+resultCode()
 }
 window.addEventListener('hashchange',()=>{if(typeof standalone!=='undefined')location.reload()})
 
