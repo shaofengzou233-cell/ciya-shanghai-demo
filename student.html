@@ -263,6 +263,12 @@ select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='ht
 .gradeEdit{gap:6px;flex-wrap:wrap}
 .gradeEdit .small{padding-inline:10px}
 .gradeEdit .missed{background:#fcedea;color:#b34736}
+.lessonNav .groupNavigation{flex-wrap:nowrap;gap:12px;margin-left:auto}
+.groupNavigation button{min-width:108px}
+@media(max-width:380px){
+ .groupNavigation button{min-width:90px}
+ .lessonNav .groupNavigation{gap:8px}
+}
 </style></head>
 <body><div id="app"></div>
 <dialog id="modal"></dialog><div id="toast" role="status"></div>

@@ -263,6 +263,12 @@ select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='ht
 .gradeEdit{gap:6px;flex-wrap:wrap}
 .gradeEdit .small{padding-inline:10px}
 .gradeEdit .missed{background:#fcedea;color:#b34736}
+.lessonNav .groupNavigation{flex-wrap:nowrap;gap:12px;margin-left:auto}
+.groupNavigation button{min-width:108px}
+@media(max-width:380px){
+ .groupNavigation button{min-width:90px}
+ .lessonNav .groupNavigation{gap:8px}
+}
 </style></head>
 <body><div id="app"></div>
 <dialog id="modal"></dialog><div id="toast" role="status"></div>
@@ -471,13 +477,16 @@ function stepHead(s,override){
 function groupWords(){return l.ids.slice(l.group*l.width,(l.group+1)*l.width)}
 function seq(){let a=[];groupWords().forEach((j,i)=>{a.push(i);if(i)a.push(...Array.from({length:i},(_,x)=>x))});return a}
 function learnView(){
- let words=groupWords(),n=Math.ceil(l.ids.length/l.width),s=seq(),end=l.step===s.length-1
+ const words=groupWords(), n=lessonGroupCount()
+ const nextGroup=l.group+1<n
+ const advance=nextGroup?btn('next','下一组','primary'):btn('toTest','开始测验 '+l.ids.length+' 词','primary')
+ const guide=l.guide&&l.step+1<seq().length?btn('guideNext','引导下一词','bare small'):''
  const currentMode=l.mode===1?'专注强化':l.mode===2?'听力强化':''
  return stepHead(1)+'<div class="heading learnHead"><div><h2>一起读 · 第 '+(l.group+1)+' / '+n+' 组</h2><p class="bookline">'+(currentMode?currentMode+' · ':'')+'点单词听发音，可以反复点读。</p></div><div class="row">'+btn('revealAll',ic(l.all?'hide':'eye',18)+(l.all?'遮住词义':'显示词义'),'bare small')+btn('lessonTools','更多','outline small')+'</div></div>'+
  '<div class="panel learnPanel">'+
  words.map((j,i)=>{let [w,m,ipa]=term(j),active=i===l.focus,shown=l.all||l.show.includes(j),hidden=!shown&&(l.mode===2||l.mode===1&&!active)
  return '<div class="wordrow '+(active?'current':'')+'">'+btn('word:'+i,'<span class="index">'+(i+1)+'</span><span class="sound">'+ic('sound',21)+'</span><span class="word">'+(hidden?(l.mode===2?'听发音':'••••••'):esc(w))+'</span>'+(hidden||!ipa?'':'<span class="ipa">/'+esc(ipa)+'/</span>'),'bare wordBtn')+btn('show:'+j,shown?esc(m):ic('eye',18)+(l.mode===2?'揭晓':'看词义'),'meaning '+(shown?'shown':''))+'</div>'}).join('')+
- '</div><div class="lessonNav"><div class="row">'+(l.group?btn('previous','上一组','outline small'):'')+(l.guide&&!end?btn('guideNext','下一词','outline small'):l.group<n-1?btn('next','先教下一组','outline small'):'')+'</div>'+btn('toTest','测已教 '+taught().length+' 词','primary')+'</div>'
+ '</div><div class="lessonNav"><div>'+guide+'</div><div class="row groupNavigation">'+btn('previous','上一组','outline',l.group?'':'disabled')+advance+'</div></div>'
 }
 function review(){
  let a=due(k,filter)
@@ -738,13 +747,16 @@ function toLearn(){
  let ids=indices().filter(j=>l.marks[j]);keepScreen(l)
  if(!ids.length){delete k.drafts?.[k.b];setLesson(null);const u=nextUnit();if(u>=0)pickBook(u);else go('home');notice('这组已问完，筛词结果已保存');return}
  const x=l
- setLesson({...learn(x.random?shuffle(ids):ids,k.width),extra:x.extra||[],marks:x.marks,random:x.random,guide:!!k.guided,visited:[0]})
+ setLesson({...learn(x.random?shuffle(ids):ids,k.width),extra:x.extra||[],marks:x.marks,random:x.random,guide:!!k.guided})
  go('lesson')
 }
-function taught(){return l.ids.filter((j,i)=>(l.visited||Array.from({length:l.group+1},(_,a)=>a)).includes(Math.floor(i/l.width)))}
+function lessonGroupCount(){return Math.ceil(l.ids.length/l.width)}
 function quizStart(){
- const x=l,ids=taught()
- quiz(ids.map(j=>refOf(j,x)));l.original=x;go('lesson')
+ if(l?.phase!=='learn'||!l.ids.length||l.group+1!==lessonGroupCount())return
+ const lesson=l
+ quiz(lesson.ids.map(j=>refOf(j,lesson)))
+ l.original=lesson
+ go('lesson')
 }
 function begin(){
  if(l?.phase==='test'||l?.phase==='learn'||pendingReport()?.day===today())return go('lesson')
@@ -793,7 +805,7 @@ function completeQuiz(continueClass=false){
   delete k.drafts?.[k.b]
   const ids=x?x.ids.filter(j=>!checked.has(refKey(refOf(j,x)))):rows.filter(q=>q.first===null).map(q=>q.j)
   remaining=ids.length
-  setLesson(ids.length?{...learn(ids,k.width),extra:x?.extra||[],visited:[0],guide:!!k.guided}:null)
+  setLesson(ids.length?{...learn(ids,k.width),extra:x?.extra||[],guide:!!k.guided}:null)
  }
  const r={day,kind:session.kind,results,unseen:Math.max(remaining,rows.length-results.length),pending:true}
  k.reports.unshift(r)
@@ -878,7 +890,7 @@ function classAction(a,i,j,x){
  case 'settings':case 'preferences':prefs();break
  case 'again':l.again=!l.again;l.pickPage=0;modal.close();draw();break
  case 'size':case 'order':case 'guided':
-  if(a==='size'){k.width=i;if(l?.phase==='learn'){let z=l.group*l.width+l.focus;l.group=Math.floor(z/i);l.focus=z%i;l.step=0;l.visited=Array.from({length:l.group+1},(_,a)=>a)}if(l&&l.phase!=='test')l.width=i;if(l?.phase==='pick')delete l.pickPage}
+  if(a==='size'){k.width=i;if(l?.phase==='learn'){let z=l.group*l.width+l.focus;l.group=Math.floor(z/i);l.focus=z%i;l.step=0}if(l&&l.phase!=='test')l.width=i;if(l?.phase==='pick')delete l.pickPage}
   if(a==='order'){k.random=!!i;if(l?.phase==='pick')l.random=!!i}
   if(a==='guided'){k.guided=!!i;if(l?.phase==='learn')l.guide=!!i}
   draw();prefs();break
@@ -1185,7 +1197,11 @@ function act(a,x,y){
  if(a==='revealAll'){l.all=!l.all;l.show=[]}
  if(a==='guide'){l.guide=!l.guide;wipe();notice(l.guide?'按“下一词”循环回点，也可自由点读':'自由点读')}
  if(a==='guideNext'){l.focus=seq()[++l.step];readWord(term(groupWords()[l.focus])[0])}
- if(a==='previous'||a==='next'){l.visited??=Array.from({length:l.group+1},(_,a)=>a);l.group+=a==='next'?1:-1;if(!l.visited.includes(l.group))l.visited.push(l.group);wipe()}
+ if(a==='previous'||a==='next'){
+  const group=l.group+(a==='next'?1:-1)
+  if(group<0||group>=lessonGroupCount())return
+  l.group=group;wipe()
+ }
  if(a==='toTest')return quizStart()
  if(a==='filter')filter=x
  if(a==='batch'){if(l?.phase==='test')return ask('有未完成的测验','先接着完成当前测验，再开始另一轮抽查。','lesson','继续测验')
