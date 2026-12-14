@@ -317,9 +317,9 @@ function when(d){return d===today()?'今天':d===today()-1?'昨天':date(d)}
 function shuffle(arr){let a=arr.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}if(a.length>1&&a.every((x,i)=>x===arr[i]))a.push(a.shift());return a}
 function learn(ids,width){return {phase:'learn',ids,marks:Object.fromEntries(ids.map(i=>[i,2])),undo:[],width,group:0,focus:0,mode:0,guide:false,step:0,show:[],heard:[],all:false}}
 function makeKid(name,grade,b,face){return {name,grade,b,face,width:grade.includes('小学')?3:5,mem:{},reports:[],lesson:null}}
-const defaultStudent='李泽浩'
+const defaultStudent='李泽好',defaultGrade='初二（八年级）'
 function seed(){
- const kids=[makeKid(defaultStudent,'小学一年级',2,0),makeKid('陈一诺','六年级',schoolBook(5),1),makeKid('许知远','高一',schoolBook(9),2),makeKid('周可可','七年级',schoolBook(6),3)]
+ const kids=[makeKid(defaultStudent,defaultGrade,schoolBook(7),0),makeKid('陈一诺','六年级',schoolBook(5),1),makeKid('许知远','高一',schoolBook(9),2),makeKid('周可可','七年级',schoolBook(6),3)]
  return {kids,current:0,extra:[]}
 }
 const storageKey='ciya.shanghai.2'
@@ -344,10 +344,17 @@ function restore(){
 }
 let db,localOK=true
 try{db=restore()}catch{db=seed();localOK=false}
-// Only the original first sample profile is renamed. Keep every record and selected learner.
+// Upgrade the first sample only. Existing lessons keep their original word indices.
 const sample=db.kids[0]
-if(sample?.name==='林小满' && sample.face===0 && sample.grade==='小学一年级'){
+if(sample?.face===0 && sample.grade==='小学一年级' && ['林小满','李泽浩',defaultStudent].includes(sample.name)){
  sample.name=defaultStudent
+ sample.grade=defaultGrade
+ if(sample.b===2 && !sample.lesson){
+  sample.b=schoolBook(7)
+  if(sample.width===3)sample.width=5
+ }
+ const hw=sample.home
+ if(hw && !sample.reports.length && !hw.drill && !Object.keys(hw.answers||{}).length && hw.refs?.every(([b])=>b===2))sample.home=null
  for(const task of [sample.home,...sample.reports.map(r=>r.pastHome)]){
   if(task)task.name=defaultStudent
  }
@@ -531,7 +538,7 @@ function receiptText(hw){
 }
 function makeTask(r){
  let list=r?r.results.slice().sort((a,b)=>a.first-b.first):due(k,'all')
- if(!list.length)list=books[k.b].list.slice(0,5).map((_,j)=>({b:k.b,j}))
+ if(!list.length)list=books[k.b].list.slice(0,k===db.kids[0] && k.b===schoolBook(7)?10:5).map((_,j)=>({b:k.b,j}))
  let id=Math.random().toString(36).slice(2,11)
  if(k.home){let old=k.reports.find(o=>o.taskId===k.home.id);if(old)old.pastHome=k.home}
  if(r)r.taskId=id
