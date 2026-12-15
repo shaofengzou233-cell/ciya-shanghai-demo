@@ -282,6 +282,32 @@ select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='ht
 @media(max-width:700px){
  .quizActions .bare,.classBottom .bare{display:inline-flex}
 }
+
+/* Keep classroom touch targets large and keep the action bar within reach. */
+main.wrap.lesson{height:100vh;height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(10px + env(safe-area-inset-bottom));overflow:hidden}
+.lesson .wordlist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-bottom:10px}
+.lesson .learnPanel{flex:0 1 auto;min-height:0;overflow-y:auto;margin-bottom:10px}
+.fastHead{flex:none;display:grid;grid-template-columns:minmax(60px,1fr) minmax(100px,auto) minmax(60px,1fr);align-items:center;background:var(--bg);padding:9px 0 12px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.fastHead>button:first-child{justify-self:start}.fastHead>button:last-child{justify-self:end}
+.fastHeading{text-align:center}.fastHeading h1{font-size:25px}.fastHeading span{color:var(--muted);font-size:14px}
+.fastSubtitle{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0 10px}.fastSubtitle span{color:var(--muted);font-size:14px;white-space:nowrap}
+.lesson .judgeRow .binary{flex-shrink:0}
+.fastFooter{flex:none;margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 15px;box-shadow:0 4px 19px #123e2c27}
+.fastFooter .groupNavigation{margin-left:auto;flex-wrap:nowrap}
+.groupSizes button{flex:1;min-height:48px}.groupSizes .on{font-weight:750}
+.tapHint{margin:4px 1px 12px;color:var(--muted);font-size:15px}
+.learnTile{width:100%;display:grid;grid-template-columns:auto 1fr minmax(0,34%);align-items:center;gap:13px;text-align:left;border:0;border-radius:0;min-height:73px;padding:8px 18px;white-space:normal;color:var(--ink)}
+.learnTile+.learnTile{border-top:1px solid var(--line)}
+.learnTile.current{background:#e6f5ec;box-shadow:inset 3px 0 var(--green)}
+.learnTerm{min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;line-height:1.2;overflow-wrap:anywhere}
+.learnTerm .word{font-size:clamp(23px,3vw,31px);line-height:1.2}
+.learnMeaning{font-size:clamp(14px,2vw,19px);color:var(--ink);overflow-wrap:anywhere}
+@media(max-width:700px){
+ .fastHead{padding:8px 0}.fastHeading h1{font-size:22px}
+ .fastSubtitle{align-items:flex-start;flex-wrap:wrap;gap:0}.fastSubtitle span{font-size:13px}
+ .fastFooter{padding:8px 10px}.fastFooter button{padding-inline:10px}.fastFooter b{font-size:14px;white-space:nowrap}
+ .learnTile{gap:8px;padding:7px 11px;min-height:64px}
+}
 </style></head>
 <body><div id="app"></div>
 <dialog id="modal"></dialog><div id="toast" role="status"></div>
